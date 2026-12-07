@@ -13,6 +13,8 @@
     <add key="SuspendFewTime" value="5" />
     <add key="SuspendTime" value="45" />
     <add key="KanaKeySuspend" value="0" />
+    <add key="SuspendKey" value="kana" />
+    <add key="SuspendIme" value="0" />
     <add key="MsImeSwitch" value="0" />
     <add key="Punctuation" value="1,3" />
     <add key="SpaceWidth" value="1,2" />

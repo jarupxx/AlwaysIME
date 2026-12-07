@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-// 「カタカナ・ひらがな・ローマ字」キーが押されたことを、どのアプリの操作中でも検出する。
+// 一時停止キー（「カタカナ・ひらがな・ローマ字キー」「変換」「無変換」「Pause」のいずれか）が押されたことを、
+// どのアプリの操作中でも検出する。どのキーかは、設定（SuspendKey）で選ぶ。
 //  ・キーの入力は妨げない（IME本来の動作はそのまま行われる）。見ているだけ
 //  ・低レベルキーボードフック（WH_KEYBOARD_LL）を、専用スレッドで受ける。
 //    UIスレッドで受けると、UIが止まっている間（設定ファイルをエディタで開いて待つ処理など）に
@@ -9,6 +10,42 @@ using System.Runtime.InteropServices;
 //  ・押しっぱなしの自動リピートは、押した回数に数えない
 //  ・管理者権限で動いているウィンドウの操作中は、OSの仕様でキーが届かない
 //    （AlwaysIMEも管理者権限で起動していれば検出できる）
+// 一時停止キーの種類（設定 SuspendKey の値と対応する）
+internal enum SuspendKeyKind
+{
+    Kana,       // カタカナ・ひらがな・ローマ字キー
+    Henkan,     // 変換キー
+    Muhenkan,   // 無変換キー
+    Pause,      // Pauseキー
+}
+
+internal static class SuspendKeyInfo
+{
+    // 設定値（kana / henkan / muhenkan / pause）から種類を得る。不明な値は kana
+    public static SuspendKeyKind Parse(string value)
+    {
+        switch ((value ?? "").Trim().ToLowerInvariant())
+        {
+            case "henkan": return SuspendKeyKind.Henkan;
+            case "muhenkan": return SuspendKeyKind.Muhenkan;
+            case "pause": return SuspendKeyKind.Pause;
+            default: return SuspendKeyKind.Kana;
+        }
+    }
+
+    // ログ・表示用の名前
+    public static string Label(SuspendKeyKind kind)
+    {
+        switch (kind)
+        {
+            case SuspendKeyKind.Henkan: return "変換キー";
+            case SuspendKeyKind.Muhenkan: return "無変換キー";
+            case SuspendKeyKind.Pause: return "Pauseキー";
+            default: return "カタカナ・ひらがな・ローマ字キー";
+        }
+    }
+}
+
 internal sealed class KanaKeyWatcher : IDisposable
 {
     private const int WH_KEYBOARD_LL = 13;
@@ -22,6 +59,11 @@ internal sealed class KanaKeyWatcher : IDisposable
     private const uint VK_KANA = 0x15;          // カタカナひらがなキー
     private const uint VK_OEM_COPY = 0xF2;      // 同じキーが、環境によってこの仮想キーで届くことがある
     private const uint SC_KANA = 0x70;          // 日本語キーボードのスキャンコード（仮想キーに依らない判定）
+    private const uint VK_CONVERT = 0x1C;       // 変換キー
+    private const uint SC_CONVERT = 0x79;
+    private const uint VK_NONCONVERT = 0x1D;    // 無変換キー
+    private const uint SC_NONCONVERT = 0x7B;
+    private const uint VK_PAUSE = 0x13;         // Pauseキー（Ctrl+Pause の Break は 0x03 なので対象外）
     private const uint LLKHF_EXTENDED = 0x01;
 
     // 自動リピートの間隔は、最初の1回だけ最大1秒ほど空く。これより長く何も届かなければ、
@@ -72,6 +114,7 @@ internal sealed class KanaKeyWatcher : IDisposable
     private static extern IntPtr GetModuleHandle(string lpModuleName);
 
     private readonly Action onPressed;
+    private volatile int targetKey;                 // 監視するキー（SuspendKeyKind）。実行中に変更できる
     private readonly LowLevelKeyboardProc proc;     // フックの間、GCに回収されないよう保持しておく
     private readonly ManualResetEventSlim ready = new ManualResetEventSlim(false);
     private Thread thread;
@@ -84,10 +127,18 @@ internal sealed class KanaKeyWatcher : IDisposable
     private long lastTriggerTick;
 
     // onPressed は、フックのスレッドから呼ばれる。すぐ戻ること（UIの処理は BeginInvoke などで渡す）
-    public KanaKeyWatcher(Action onPressed)
+    public KanaKeyWatcher(SuspendKeyKind key, Action onPressed)
     {
         this.onPressed = onPressed ?? throw new ArgumentNullException(nameof(onPressed));
+        targetKey = (int)key;
         proc = HookProc;
+    }
+
+    // 監視するキー。フックを外さずに、設定の変更へ追従できる
+    public SuspendKeyKind Key
+    {
+        get => (SuspendKeyKind)targetKey;
+        set => targetKey = (int)value;
     }
 
     public void Start()
@@ -110,10 +161,10 @@ internal sealed class KanaKeyWatcher : IDisposable
             hook = SetWindowsHookEx(WH_KEYBOARD_LL, proc, GetModuleHandle(null), 0);
             if (hook == IntPtr.Zero)
             {
-                AppLog.Warn($"カタカナ・ひらがなキーの監視を開始できませんでした（エラー {Marshal.GetLastWin32Error()}）");
+                AppLog.Warn($"一時停止キーの監視を開始できませんでした（エラー {Marshal.GetLastWin32Error()}）");
                 return;
             }
-            AppLog.Info("カタカナ・ひらがなキーの監視を開始しました");
+            AppLog.Info($"一時停止キーの監視を開始しました（{SuspendKeyInfo.Label(Key)}）");
         }
         finally
         {
@@ -166,11 +217,22 @@ internal sealed class KanaKeyWatcher : IDisposable
         return CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
     }
 
-    private static bool IsKanaKey(uint vk, uint scan, uint flags)
+    private bool IsKanaKey(uint vk, uint scan, uint flags)
     {
-        return vk == VK_KANA
-            || vk == VK_OEM_COPY
-            || (scan == SC_KANA && (flags & LLKHF_EXTENDED) == 0);
+        bool notExtended = (flags & LLKHF_EXTENDED) == 0;
+        switch ((SuspendKeyKind)targetKey)
+        {
+            case SuspendKeyKind.Henkan:
+                return vk == VK_CONVERT || (scan == SC_CONVERT && notExtended);
+            case SuspendKeyKind.Muhenkan:
+                return vk == VK_NONCONVERT || (scan == SC_NONCONVERT && notExtended);
+            case SuspendKeyKind.Pause:
+                return vk == VK_PAUSE;
+            default:
+                return vk == VK_KANA
+                    || vk == VK_OEM_COPY
+                    || (scan == SC_KANA && notExtended);
+        }
     }
 
     private void OnKanaDown()

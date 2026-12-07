@@ -76,7 +76,7 @@ public class ConfigForm : Form
         {
             AppSettingKey = "KanaKeySuspend",
             Label = "一時停止キー",
-            Desc = "「カタカナ・ひらがな・ローマ字キー」を押すと、IMEの自動制御を一時停止します。\r\nもう一度押すか、設定した時間が過ぎると再開します。\r\nトレイメニューの「一時停止」「しばらく停止」と同じ停止状態です。",
+            Desc = "選んだキー（カタカナ・ひらがな・ローマ字 / 変換 / 無変換 / Pause）を押すと、IMEの自動制御を一時停止します。\r\nもう一度押すか、設定した時間が過ぎると再開します。\r\nトレイメニューの「一時停止」「しばらく停止」と同じ停止状態です。",
             Type = "kanakey",
         },
         new ConfigCategory
@@ -177,6 +177,12 @@ public class ConfigForm : Form
 
     // 一時停止キーのパネル（「カタカナ・ひらがな・ローマ字キー」）
     private static readonly string[] KanaKeyKindLabels = ["「一時停止」の時間", "「しばらく停止」の時間"];
+    // 設定値（SuspendKey）と、画面に出す名前。並びは同じ
+    private static readonly string[] SuspendKeyValues = ["kana", "henkan", "muhenkan", "pause"];
+    private static readonly string[] SuspendKeyLabels = ["カタカナ・ひらがな・ローマ字", "変換", "無変換", "Pause"];
+    private ComboBox cmbSuspendKey;
+    private static readonly string[] SuspendImeLabels = ["変更しない", "オフにする", "オンにする"];   // SuspendIme の 0 / 1 / 2 に対応
+    private ComboBox cmbSuspendIme;
     private CheckBox chkKanaKey;
     private ComboBox cmbKanaKind;
     private NumericUpDown numSuspendFew, numSuspendLong;
@@ -217,9 +223,11 @@ public class ConfigForm : Form
         { "ImeOffTitle", "ウィンドウタイトルにマッチしたらIMEをオフにする正規表現です。\nカンマ区切りで複数指定でき、全アプリ共通で適用されます。\n例: \\.cs$" },
         { "UpdateTag", "ウィンドウタイトルの変化を判定するときに無視する部分の正規表現です。\nマッチした部分を除去してから変化を判定します。カンマ区切りで複数指定できます。\n例: \\(更新\\)" },
         { "intervalTime", "IMEの状態を監視する間隔です（ミリ秒）。\n小さいほど反応が早くなりますが、負荷が増えます。\n例: 200" },
-        { "SuspendFewTime", "トレイメニュー「一時停止」で、機能を停止する時間です（分）。\nKanaKeySuspend が 1 のときは、一時停止キー（「カタカナ・ひらがな・ローマ字キー」）でも、この時間だけ停止します。" },
-        { "SuspendTime", "トレイメニュー「しばらく停止」で、機能を停止する時間です（分）。\nKanaKeySuspend が 2 のときは、一時停止キー（「カタカナ・ひらがな・ローマ字キー」）でも、この時間だけ停止します。" },
-        { "KanaKeySuspend", "「カタカナ・ひらがな・ローマ字キー」を押したときに、機能を一時停止するかどうかです。停止中にもう一度押すと再開します。\n0: 使わない\n1: 「一時停止」の時間（SuspendFewTime）だけ停止\n2: 「しばらく停止」の時間（SuspendTime）だけ停止\n※ キー自体の動作（IMEの切り替え）は妨げません。" },
+        { "SuspendFewTime", "トレイメニュー「一時停止」で、機能を停止する時間です（分）。\nKanaKeySuspend が 1 のときは、一時停止キー（SuspendKey で選んだキー）でも、この時間だけ停止します。" },
+        { "SuspendTime", "トレイメニュー「しばらく停止」で、機能を停止する時間です（分）。\nKanaKeySuspend が 2 のときは、一時停止キー（SuspendKey で選んだキー）でも、この時間だけ停止します。" },
+        { "KanaKeySuspend", "SuspendKey で選んだキーを押したときに、機能を一時停止するかどうかです。停止中にもう一度押すと再開します。\n0: 使わない\n1: 「一時停止」の時間（SuspendFewTime）だけ停止\n2: 「しばらく停止」の時間（SuspendTime）だけ停止\n※ キー自体の動作（IMEの切り替え）は妨げません。" },
+        { "SuspendIme", "一時停止に入るときの、IMEの状態です。トレイメニューの「一時停止」「しばらく停止」でも、一時停止キーでも、同じ設定です。\n0: 変更しない\n1: オフにする（切り替えではなく、オフへ直接セットします）\n2: オンにする\n※ キーを押した直後のIME切り替え（「カタカナ・ひらがな・ローマ字」キーなど）のあとに反映するため、少し遅れます。" },
+        { "SuspendKey", "一時停止に使うキーです。KanaKeySuspend が 1 または 2 のときに有効です。\nkana: カタカナ・ひらがな・ローマ字\nhenkan: 変換\nmuhenkan: 無変換\npause: Pause" },
         { "NoKeyInputTime", "この時間、キーボードやマウスの入力が無かったら、IMEの制御状態を復元します。\n単位は分です。" },
         { "Punctuation", "MS-IMEの句読点を「初期値,切替先」の形式で指定します。\n0: ，．  1: 、。  2: 、．  3: ，。\n例: 1,3\n※ MsImeSwitch が 1 のときに有効です。" },
         { "SpaceWidth", "MS-IMEのスペース入力を「初期値,切替先」の形式で指定します。\n0: 現在の入力モード  1: 常に全角  2: 常に半角\n例: 1,2\n※ MsImeSwitch が 1 のときに有効です。" },
@@ -663,30 +671,34 @@ public class ConfigForm : Form
         int kcLblW = RW - kcComboW - SP;
         int kcDy = (int)(4 * uiScale);
         int kcNumW = (int)(80 * uiScale);
-        int kcRowKind = panelTop + (int)(32 * uiScale);
-        int kcRowFew = panelTop + (int)(96 * uiScale);
-        int kcRowLong = panelTop + (int)(124 * uiScale);
+        int kcRowKey = panelTop + (int)(28 * uiScale);
+        int kcRowKind = panelTop + (int)(54 * uiScale);
+        int kcRowFew = panelTop + (int)(114 * uiScale);
+        int kcRowLong = panelTop + (int)(142 * uiScale);
+        int kcRowIme = panelTop + (int)(172 * uiScale);
 
         chkKanaKey = new CheckBox
         {
-            Text = "「カタカナ・ひらがな・ローマ字キー」で一時停止 / 再開する",
+            Text = "指定のキーで一時停止 / 再開する",
             Location = new Point(RX, panelTop),
             Size = new Size(RW, (int)(24 * uiScale)),
         };
         chkKanaKey.CheckedChanged += (s, e) => UpdateKanaKeyControlsEnabled();
+        Label lblSuspendKey = MakeMsImeLabel("一時停止に使うキー", RX, kcRowKey + kcDy, kcLblW, (int)(20 * uiScale));
+        cmbSuspendKey = MakeMsImeCombo(SuspendKeyLabels, kcValueX, kcRowKey, kcComboW);
         Label lblKanaKind = MakeMsImeLabel("キーを押したときに停止する時間", RX, kcRowKind + kcDy, kcLblW, (int)(20 * uiScale));
         cmbKanaKind = MakeMsImeCombo(KanaKeyKindLabels, kcValueX, kcRowKind, kcComboW);
 
         Label kanaSeparator = new Label
         {
             BorderStyle = BorderStyle.Fixed3D,
-            Location = new Point(RX, panelTop + (int)(66 * uiScale)),
+            Location = new Point(RX, panelTop + (int)(86 * uiScale)),
             Size = new Size(RW, 2),
         };
         Label hdrKanaTime = new Label
         {
             Text = "停止時間の長さ（トレイメニューの項目と共通）",
-            Location = new Point(RX, panelTop + (int)(72 * uiScale)),
+            Location = new Point(RX, panelTop + (int)(92 * uiScale)),
             Size = new Size(RW, (int)(20 * uiScale)),
             Font = extBoldFont,
         };
@@ -711,20 +723,24 @@ public class ConfigForm : Form
         };
         Label lblKanaLongUnit = MakeMsImeLabel("分", kcValueX + kcNumW + SP, kcRowLong + kcDy, (int)(30 * uiScale), (int)(20 * uiScale));
 
+        Label lblSuspendIme = MakeMsImeLabel("一時停止するときのIME（メニュー・キー共通）", RX, kcRowIme + kcDy, kcLblW, (int)(20 * uiScale));
+        cmbSuspendIme = MakeMsImeCombo(SuspendImeLabels, kcValueX, kcRowIme, kcComboW);
+
         Label kanaHint = MakeMsImeLabel(
             "・一時停止中にもう一度キーを押すと、すぐに再開します。\r\n" +
             "・一時停止中は、トレイアイコンがオレンジ色になり、一時停止マークが表示されます。\r\n" +
-            "・このキー本来の動作（ひらがな入力に切り替え）は、そのまま使用できます。\r\n" +
+            "・キー本来の動作は、そのまま使用できます。\r\n" +
             "・管理者権限で動作しているウィンドウでは、キーを検出できない場合があります。\r\n" +
             "　その場合は、AlwaysIMEも管理者として起動してください。 \r\n" +
             "※ 変更は「保存して閉じる」または「適用」を押すと反映されます。",
-            RX, panelTop + (int)(164 * uiScale), RW, (int)(120 * uiScale));
+            RX, panelTop + (int)(202 * uiScale), RW, (int)(112 * uiScale));
 
         kanaKeyControls = new Control[]
         {
-            chkKanaKey, lblKanaKind, cmbKanaKind, kanaSeparator, hdrKanaTime,
+            chkKanaKey, lblSuspendKey, cmbSuspendKey, lblKanaKind, cmbKanaKind, kanaSeparator, hdrKanaTime,
             lblKanaFew, numSuspendFew, lblKanaFewUnit,
             lblKanaLong, numSuspendLong, lblKanaLongUnit,
+            lblSuspendIme, cmbSuspendIme,
             kanaHint,
         };
         this.Controls.AddRange(kanaKeyControls);
@@ -1060,6 +1076,17 @@ public class ConfigForm : Form
         string mode = ConfigurationManager.AppSettings["KanaKeySuspend"];
         chkKanaKey.Checked = mode == "1" || mode == "2";
         cmbKanaKind.SelectedIndex = mode == "1" ? 0 : 1;
+        // 一時停止に使うキー。未設定・不正な値のときは、ひな形の値、それも無ければ「カタカナ・ひらがな・ローマ字」
+        string keyValue = ConfigurationManager.AppSettings["SuspendKey"];
+        int keyIndex = Array.IndexOf(SuspendKeyValues, (keyValue ?? "").Trim().ToLowerInvariant());
+        if (keyIndex < 0 && ConfigStore.Defaults.TryGetValue("SuspendKey", out string defKey))
+        {
+            keyIndex = Array.IndexOf(SuspendKeyValues, defKey);
+        }
+        cmbSuspendKey.SelectedIndex = keyIndex < 0 ? 0 : keyIndex;
+        // 一時停止するときのIME。未設定・不正な値のときは「変更しない」
+        string imeValue = ConfigurationManager.AppSettings["SuspendIme"];
+        cmbSuspendIme.SelectedIndex = imeValue == "1" ? 1 : imeValue == "2" ? 2 : 0;
         LoadMinutes(numSuspendFew, "SuspendFewTime");
         LoadMinutes(numSuspendLong, "SuspendTime");
         UpdateKanaKeyControlsEnabled();
@@ -1084,6 +1111,7 @@ public class ConfigForm : Form
     // （「一時停止」「しばらく停止」の時間は、メニューでも使うため、常に変更できる）
     private void UpdateKanaKeyControlsEnabled()
     {
+        cmbSuspendKey.Enabled = chkKanaKey.Checked;
         cmbKanaKind.Enabled = chkKanaKey.Checked;
     }
 
@@ -1800,6 +1828,8 @@ public class ConfigForm : Form
 
         // 一時停止キー（使わないときは 0。使うときは、停止する時間の種類。1: 一時停止 / 2: しばらく停止）
         SetAppSetting(config, "KanaKeySuspend", !chkKanaKey.Checked ? "0" : (cmbKanaKind.SelectedIndex == 0 ? "1" : "2"));
+        SetAppSetting(config, "SuspendIme", Math.Max(0, cmbSuspendIme.SelectedIndex).ToString(CultureInfo.InvariantCulture));
+        SetAppSetting(config, "SuspendKey", SuspendKeyValues[Math.Max(0, cmbSuspendKey.SelectedIndex)]);
         SetAppSetting(config, "SuspendFewTime", ((int)numSuspendFew.Value).ToString(CultureInfo.InvariantCulture));
         SetAppSetting(config, "SuspendTime", ((int)numSuspendLong.Value).ToString(CultureInfo.InvariantCulture));
 

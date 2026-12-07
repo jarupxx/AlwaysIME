@@ -46,7 +46,9 @@ static class ConfigSchema
         ("NoKeyInputTime", Float(0.1, 1440)),                           // 分。(int)(分*60*1000)が桁あふれしない範囲
         ("SuspendFewTime", Int(1, 1440)),                               // 分
         ("SuspendTime", Int(1, 1440)),                                  // 分
-        ("KanaKeySuspend", OneOf(false, "0", "1", "2")),                // 「カタカナ・ひらがな・ローマ字キー」での一時停止。0: 使わない / 1: 「少し無効」の時間 / 2: 「しばらく無効」の時間
+        ("KanaKeySuspend", OneOf(false, "0", "1", "2")),                // 一時停止キー（SuspendKey で選ぶ）での一時停止。0: 使わない / 1: 「少し無効」の時間 / 2: 「しばらく無効」の時間
+        ("SuspendKey", OneOf(false, "kana", "henkan", "muhenkan", "pause")),   // 一時停止キーの種類。kana: カタカナ・ひらがな・ローマ字 / henkan: 変換 / muhenkan: 無変換 / pause: Pause
+        ("SuspendIme", OneOf(false, "0", "1", "2")),                    // 一時停止に入るときのIME。0: 変更しない / 1: オフにする / 2: オンにする
         ("MsImeSwitch", OneOf(false, "0", "1")),
         ("Punctuation", IntPair(3)),                                    // 空欄 = 切り替えない
         ("SpaceWidth", IntPair(2)),                                     // 空欄 = 切り替えない
