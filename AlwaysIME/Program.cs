@@ -1121,7 +1121,11 @@ class ResidentTest : Form
         menuPunctuation = new ToolStripMenuItem();
         // menuPunctuation.Text = "句読点切替(&P)";
         menuPunctuation.Text = "「" + PunctuationText[(val[ConfigPunctuation][1] >> 16) & 0x3] + "」に切替(&P)";
-        menuPunctuation.Click += new EventHandler(Punctuation_Click);
+        menuPunctuation.Click += new EventHandler((sender, e) =>
+        {
+            Punctuation_Click(sender, e);
+            RestoreForegroundAfterMenu("Punctuation");
+        });
 
         ToolStripSeparator separator5 = new ToolStripSeparator();
         separatorSpace = separator5;
@@ -1130,7 +1134,11 @@ class ResidentTest : Form
         // menuSpace.Text = "スペース切替(&S)";
         menuSpace.Text = SpaceWidthText[val[ConfigSpaceWidth][1]] + "スペースに切替(&S)";
 
-        menuSpace.Click += new EventHandler(Space_Click);
+        menuSpace.Click += new EventHandler((sender, e) =>
+        {
+            Space_Click(sender, e);
+            RestoreForegroundAfterMenu("Space");
+        });
 
         ToolStripSeparator separator6 = new ToolStripSeparator();
 
@@ -1586,6 +1594,29 @@ class ResidentTest : Form
             return;
         }
 
+        // メニューから止めたときは、AlwaysIME自身の（見えない）ウィンドウが前面のまま残る。
+        // そのままでは、AlwaysIME自身のIMEを操作してしまうため、直前に使っていたウィンドウへ前面を戻す
+        if (!fromKey)
+        {
+            try
+            {
+                if (!await RestoreExternalForegroundAsync(cts.Token, "SuspendIme"))
+                {
+                    AppLog.Warn("一時停止時のIME設定: 元のウィンドウへ前面を戻せなかったため、IMEは操作しません");
+                    return;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                Debug.WriteLine("[SuspendIme] 前面を戻す間に再開または数え直しがあったため、IMEは操作しません");
+                return;
+            }
+            if (!ReferenceEquals(suspendCts, cts) || exiting)
+            {
+                return;
+            }
+        }
+
         GUITHREADINFO gti = new GUITHREADINFO();
         gti.cbSize = Marshal.SizeOf(gti);
         if (!GetGUIThreadInfo(0, ref gti))
@@ -1614,6 +1645,92 @@ class ResidentTest : Form
         {
             AppLog.Warn(wantOn ? "一時停止時に、IMEをオンにできませんでした" : "一時停止時に、IMEをオフにできませんでした");
         }
+    }
+
+    // トレイメニューを操作したあと、AlwaysIME自身の（見えない）ウィンドウが前面に残っていたら、
+    // 直前に使っていた外部アプリのウィンドウへ、前面を戻す。
+    //  戻り値: 戻す必要がなかった、または戻せた場合は true。戻せなかった場合は false
+    //  （戻す先が無い・閉じられた・最小化されている、または、前面にならなかった）
+    private static async Task<bool> RestoreExternalForegroundAsync(CancellationToken token, string tag)
+    {
+        IntPtr foreground = GetForegroundWindow();
+        if (GetProcessIdOf(foreground) != (uint)Environment.ProcessId)
+        {
+            return true;   // すでに、外部のアプリが前面にある
+        }
+        IntPtr last = lastExternalWindow;
+        Debug.WriteLine($"[{tag}] このアプリ自身が前面です。戻す先: {DescribeWindow(last)}");
+        if (last == IntPtr.Zero || !IsWindow(last) || !IsWindowVisible(last) || IsIconic(last))
+        {
+            Debug.WriteLine($"[{tag}] 戻す先のウィンドウが見つかりません");
+            return false;
+        }
+        SetForegroundWindow(last);
+        for (int i = 0; i < 10 && GetForegroundWindow() != last; i++)
+        {
+            await Task.Delay(30, token);
+        }
+        bool restored = GetForegroundWindow() == last;
+        if (restored)
+        {
+            await Task.Delay(50, token);   // フォーカスが落ち着くのを待つ
+        }
+        Debug.WriteLine($"[{tag}] 前面を戻した後: {DescribeWindow(GetForegroundWindow())} / {(restored ? "戻りました" : "戻れませんでした")}");
+        return restored;
+    }
+
+    // スペース・句読点の切替メニューを押したあとに、前面を元のウィンドウへ戻す。
+    // メニューが閉じるのを少し待ってから行う
+    private async void RestoreForegroundAfterMenu(string tag)
+    {
+        try
+        {
+            await Task.Delay(150);
+            if (exiting)
+            {
+                return;
+            }
+            if (!await RestoreExternalForegroundAsync(CancellationToken.None, tag))
+            {
+                AppLog.Warn("メニュー操作のあと、元のウィンドウへ前面を戻せませんでした");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"メニュー操作のあと、前面を戻す処理に失敗しました: {ex.Message}");
+        }
+    }
+
+    // 直前に使っていた「外部のアプリ」のウィンドウ（メニューから止めたとき、前面を戻す先）。
+    // このアプリ自身のウィンドウと、タスクバー・通知領域まわりのウィンドウは対象にしない
+    private static IntPtr lastExternalWindow;
+    private static readonly HashSet<string> ShellWindowClasses = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Shell_TrayWnd",                          // タスクバー
+        "Shell_SecondaryTrayWnd",                 // 2枚目以降のモニターのタスクバー
+        "NotifyIconOverflowWindow",               // 通知領域のオーバーフロー（Windows 10）
+        "TopLevelWindowForOverflowXamlIsland",    // 通知領域のオーバーフロー（Windows 11）
+    };
+
+    // 監視のたびに呼ぶ。前面が外部のアプリなら、そのウィンドウを覚える
+    private static void TrackExternalForeground()
+    {
+        IntPtr h = GetForegroundWindow();
+        if (h == IntPtr.Zero || h == lastExternalWindow)
+        {
+            return;
+        }
+        uint pid = GetProcessIdOf(h);
+        if (pid == 0 || pid == (uint)Environment.ProcessId)
+        {
+            return;
+        }
+        var cls = new StringBuilder(256);
+        if (GetClassName(h, cls, cls.Capacity) > 0 && ShellWindowClasses.Contains(cls.ToString()))
+        {
+            return;
+        }
+        lastExternalWindow = h;
     }
 
     // Debug出力用。ウィンドウのハンドル、プロセス名、タイトルを1行にまとめる
@@ -1986,6 +2103,7 @@ class ResidentTest : Form
     // 半角カナ/全角英数/カタカナ モードを強制的に「ひらがな」モードに変更する
     void MonitorActiveWindow()
     {
+        TrackExternalForeground();
         // IME状態の取得
         GUITHREADINFO gti = new GUITHREADINFO();
         gti.cbSize = Marshal.SizeOf(gti);
