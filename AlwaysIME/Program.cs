@@ -1271,34 +1271,58 @@ class ResidentTest : Form
         }
         private void OkButton_Click(object sender, EventArgs e)
         {
-            string selectedOption = titleRadioButton.Checked ? "Title" : "App";
-            string title = titleTextBox.Text;
-            string app = appTextBox.Text;
+            bool isTitle = titleRadioButton.Checked;
+            string value = isTitle ? titleTextBox.Text : appTextBox.Text;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                // 空の正規表現は全てのタイトルに一致してしまうため、登録しない
+                return;
+            }
+
+            try
+            {
+                if (isTitle)
+                {
+                    // タイトルは正規表現として照合される。区切り文字「,」はRegex.Escapeでは
+                    // エスケープされず、設定値の分割で壊れるため \x2C に置き換える
+                    string pattern = Regex.Escape(value).Replace(",", "\\x2C");
+                    AddToImeList(ImeOffTitleArray, "ImeOffTitle", pattern);
+                }
+                else
+                {
+                    AddToImeList(ImeOffArray, "ImeOffList", value);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn($"登録に失敗しました: {ex.Message}");
+                Debug.WriteLine("登録に失敗：" + ex);
+            }
+        }
+
+        // 指定の一覧へ追加し、設定ファイルへ保存する。
+        // ・一覧が空のとき List[...] は null なので、null を許容する
+        // ・設定ファイルにキーが無いとき Settings[key] は null なので、キーを追加する
+        private static void AddToImeList(int arrayIndex, string key, string entry)
+        {
+            List<string> list = new List<string>(List[arrayIndex] ?? Array.Empty<string>());
+            list.Add(entry);
+            List[arrayIndex] = list.Distinct().ToArray();
+            string buff = string.Join(",", List[arrayIndex]);
 
             Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-            if (selectedOption == "Title")
+            KeyValueConfigurationElement element = config.AppSettings.Settings[key];
+            if (element == null)
             {
-                List<string> list = new List<string>(List[ImeOffTitleArray]);
-                list.Add(Regex.Escape(title));
-                List[ImeOffTitleArray] = list.Distinct().ToArray();
-                String buff = string.Join(",", List[ImeOffTitleArray]);
-                config.AppSettings.Settings["ImeOffTitle"].Value = buff;
-                config.Save(ConfigurationSaveMode.Modified);
-                ConfigurationManager.RefreshSection("appSettings");
-                Debug.WriteLine("ImeOffTitleに追加：" + buff);
+                config.AppSettings.Settings.Add(key, buff);
             }
-            else if (selectedOption == "App")
+            else
             {
-                List<string> list = new List<string>(List[ImeOffArray]);
-                list.Add(app);
-                List[ImeOffArray] = list.Distinct().ToArray();
-                String buff = string.Join(",", List[ImeOffArray]);
-                buff = string.Join(",", List[ImeOffArray]);
-                config.AppSettings.Settings["ImeOffList"].Value = buff;
-                config.Save(ConfigurationSaveMode.Modified);
-                ConfigurationManager.RefreshSection("appSettings");
-                Debug.WriteLine("ImeOffListに追加：" + buff);
+                element.Value = buff;
             }
+            config.Save(ConfigurationSaveMode.Modified);
+            ConfigurationManager.RefreshSection("appSettings");
+            Debug.WriteLine($"{key}に追加：{buff}");
         }
     }
     private void MenuItemRegistrationDialog_Click(object sender, EventArgs e)
