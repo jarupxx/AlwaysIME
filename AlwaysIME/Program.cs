@@ -395,8 +395,35 @@ class ResidentTest : Form
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr hWnd);
 
-    [DllImport("User32.dll")]
-    static extern int SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+    // SMTO_ABORTIFHUNG: 相手のアプリが応答していない（固まっている）ときは、待たずにすぐ戻る
+    const uint SMTO_ABORTIFHUNG = 0x0002;
+    // IMEへの問い合わせの待ち時間（ミリ秒）。応答しないアプリに、AlwaysIME全体が止められないようにする
+    const uint ImeSendTimeoutMs = 500;
+    // 直前の SendMessage が、応答なし・時間切れ・失敗だった場合に true になる（自動では false に戻らない）。
+    // 呼び出す側が、一連の呼び出しの前に false にして、後で確認する。
+    // この値は、UIスレッドだけで使う
+    static bool ImeSendFailed;
+
+    // IMEのウィンドウへのメッセージ送信。以前の SendMessage と同じ使い方ができる。
+    // 応答がない場合は、0 を返して ImeSendFailed を true にする（「IMEがオフ」と区別するため）
+    static int SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam)
+    {
+        if (hWnd == IntPtr.Zero)
+        {
+            return 0;
+        }
+        IntPtr result;
+        IntPtr ret = SendMessageTimeout(hWnd, Msg, wParam, lParam, SMTO_ABORTIFHUNG, ImeSendTimeoutMs, out result);
+        if (ret == IntPtr.Zero)
+        {
+            ImeSendFailed = true;
+            return 0;
+        }
+        return unchecked((int)result.ToInt64());
+    }
 
     [DllImport("imm32.dll")]
     static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hWnd);
@@ -1617,34 +1644,111 @@ class ResidentTest : Form
             }
         }
 
+        bool wantOn = SuspendImeMode == 2;
+        IntPtr wnd = GetFocusedImeWindow("一時停止時のIME設定", out IntPtr focus);
+        if (wnd == IntPtr.Zero)
+        {
+            return;
+        }
+        Debug.WriteLine($"[SuspendIme] IME操作の対象フォーカス: {DescribeWindow(focus)}");
+
+        IntPtr foregroundAtSet = GetForegroundWindow();
+        TryGetImeOpen(wnd, out bool wasOn);
+        bool ok = TrySetImeOpen(wnd, wantOn, out bool isOn);
+        Debug.WriteLine($"[SuspendIme] IMEウィンドウ=0x{wnd.ToInt64():X} 設定前={(wasOn ? "オン" : "オフ")} 目標={(wantOn ? "オン" : "オフ")} 設定後={(isOn ? "オン" : "オフ")} 応答={(ImeSendFailed ? "なし" : "あり")}");
+
+        // 設定した直後は目標の状態でも、IME側で遅れて処理されるキー本来の動作で、戻されることがある。
+        // 少し待ってもう一度確認し、違っていれば1回だけ再設定する
+        try
+        {
+            await Task.Delay(SuspendImeRecheckDelayMs, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("[SuspendIme] 再確認の待機中に再開または数え直しがあったため、再確認しません");
+            return;
+        }
+        if (!ReferenceEquals(suspendCts, cts) || exiting)
+        {
+            return;
+        }
+        if (GetForegroundWindow() != foregroundAtSet)
+        {
+            // 入力先が変わった。別のアプリのIMEは触らない
+            Debug.WriteLine("[SuspendIme] 再確認の前に前面ウィンドウが変わったため、再確認しません");
+            ReportSuspendIme(ok, false, wantOn);
+            return;
+        }
+        IntPtr wnd2 = GetFocusedImeWindow("一時停止時のIME再確認", out _);
+        if (wnd2 == IntPtr.Zero)
+        {
+            ReportSuspendIme(ok, false, wantOn);
+            return;
+        }
+        bool nowOk = TryGetImeOpen(wnd2, out bool nowOn) && nowOn == wantOn;
+        bool resent = false;
+        if (!nowOk)
+        {
+            Debug.WriteLine($"[SuspendIme] 再確認: 状態が目標と違うため、再設定します（現在={(nowOn ? "オン" : "オフ")}）");
+            resent = true;
+            nowOk = TrySetImeOpen(wnd2, wantOn, out nowOn);
+            Debug.WriteLine($"[SuspendIme] 再設定後={(nowOn ? "オン" : "オフ")} 応答={(ImeSendFailed ? "なし" : "あり")}");
+        }
+        ReportSuspendIme(nowOk, resent, wantOn);
+    }
+
+    private const int SuspendImeRecheckDelayMs = 200;
+
+    private static void ReportSuspendIme(bool success, bool resent, bool wantOn)
+    {
+        string state = wantOn ? "オン" : "オフ";
+        if (success)
+        {
+            AppLog.Info(resent
+                ? $"一時停止に合わせて、IMEを{state}にしました（再設定しました）"
+                : $"一時停止に合わせて、IMEを{state}にしました");
+        }
+        else
+        {
+            AppLog.Warn($"一時停止時に、IMEを{state}にできませんでした");
+        }
+    }
+
+    // 入力先（フォーカスのあるウィンドウ）のIMEのウィンドウを得る。得られなければ IntPtr.Zero
+    private static IntPtr GetFocusedImeWindow(string tag, out IntPtr focus)
+    {
+        focus = IntPtr.Zero;
         GUITHREADINFO gti = new GUITHREADINFO();
         gti.cbSize = Marshal.SizeOf(gti);
         if (!GetGUIThreadInfo(0, ref gti))
         {
-            AppLog.Warn("一時停止時のIME設定: GetGUIThreadInfo failed");
-            return;
+            AppLog.Warn($"{tag}: GetGUIThreadInfo failed");
+            return IntPtr.Zero;
         }
-        Debug.WriteLine($"[SuspendIme] IME操作の対象フォーカス: {DescribeWindow(gti.hwndFocus)}（hwndActive=0x{gti.hwndActive.ToInt64():X}）");
-
+        focus = gti.hwndFocus;
         IntPtr wnd = ImmGetDefaultIMEWnd(gti.hwndFocus);
         if (wnd == IntPtr.Zero)
         {
-            AppLog.Warn("一時停止時のIME設定: IMEのウィンドウを取得できませんでした");
-            return;
+            AppLog.Warn($"{tag}: IMEのウィンドウを取得できませんでした");
         }
-        bool wantOn = SuspendImeMode == 2;
-        bool wasOn = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
+        return wnd;
+    }
+
+    // IMEのオン/オフを読む。応答がなければ false（isOpen は信用しない）
+    private static bool TryGetImeOpen(IntPtr wnd, out bool isOpen)
+    {
+        ImeSendFailed = false;
+        isOpen = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
+        return !ImeSendFailed;
+    }
+
+    // IMEのオン/オフを設定して、読み直す。応答があり、目標の状態になっていれば true
+    private static bool TrySetImeOpen(IntPtr wnd, bool wantOn, out bool isOn)
+    {
+        ImeSendFailed = false;
         SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, wantOn ? (IntPtr)1 : IntPtr.Zero);
-        bool isOn = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
-        Debug.WriteLine($"[SuspendIme] IMEウィンドウ=0x{wnd.ToInt64():X} 設定前={(wasOn ? "オン" : "オフ")} 目標={(wantOn ? "オン" : "オフ")} 設定後={(isOn ? "オン" : "オフ")}");
-        if (isOn == wantOn)
-        {
-            AppLog.Info(wantOn ? "一時停止に合わせて、IMEをオンにしました" : "一時停止に合わせて、IMEをオフにしました");
-        }
-        else
-        {
-            AppLog.Warn(wantOn ? "一時停止時に、IMEをオンにできませんでした" : "一時停止時に、IMEをオフにできませんでした");
-        }
+        isOn = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
+        return !ImeSendFailed && isOn == wantOn;
     }
 
     // トレイメニューを操作したあと、AlwaysIME自身の（見えない）ウィンドウが前面に残っていたら、
@@ -2119,8 +2223,19 @@ class ResidentTest : Form
         imwd = ImmGetDefaultIMEWnd(gti.hwndFocus);
 
         // IMEの有効/無効の状態を確認
+        int prevImeConvMode = imeConvMode;
+        bool prevImeEnabled = imeEnabled;
+        ImeSendFailed = false;
         imeConvMode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
         imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
+        if (ImeSendFailed)
+        {
+            // 応答がない（固まっているアプリなど）。「IMEがオフ」とは区別して、今回の判定は見送る
+            imeConvMode = prevImeConvMode;
+            imeEnabled = prevImeEnabled;
+            Debug.WriteLine("IMEから応答がなかったため、今回の判定は見送ります");
+            return;
+        }
 
         Debug.WriteLine($"{imeEnabled} status code:{imeConvMode}");
         if (!imeEnabled & imeConvMode == IME_CMODE_DISABLED)
