@@ -342,6 +342,10 @@ class ResidentTest : Form
     private static int SuspendInterval;
     // 「カタカナ・ひらがな・ローマ字キー」での一時停止。0: 使わない / 1: 「一時停止」の時間（SuspendFewTime） / 2: 「しばらく停止」の時間（SuspendTime）
     private static int KanaKeyMode;
+    // 一時停止に使うキー（SuspendKey）。kana / henkan / muhenkan / pause
+    private static SuspendKeyKind suspendKey;
+    // 一時停止に入るときのIME。0: 変更しない / 1: オフにする / 2: オンにする（メニューからでも、キーからでも同じ）
+    private static int SuspendImeMode;
     internal static int noKeyInputInterval;
     private DateTime lastInputTime;
     // 一時停止中は、その待機を取り消すためのフラグを持つ（null = 停止していない）。
@@ -372,8 +376,54 @@ class ResidentTest : Form
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
-    [DllImport("User32.dll")]
-    static extern int SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+    // SMTO_ABORTIFHUNG: 相手のアプリが応答していない（固まっている）ときは、待たずにすぐ戻る
+    const uint SMTO_ABORTIFHUNG = 0x0002;
+    // IMEへの問い合わせの待ち時間（ミリ秒）。応答しないアプリに、AlwaysIME全体が止められないようにする
+    const uint ImeSendTimeoutMs = 500;
+    // 直前の SendMessage が、応答なし・時間切れ・失敗だった場合に true になる（自動では false に戻らない）。
+    // 呼び出す側が、一連の呼び出しの前に false にして、後で確認する。
+    // この値は、UIスレッドだけで使う
+    static bool ImeSendFailed;
+
+    // IMEのウィンドウへのメッセージ送信。以前の SendMessage と同じ使い方ができる。
+    // 応答がない場合は、0 を返して ImeSendFailed を true にする（「IMEがオフ」と区別するため）
+    static int SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam)
+    {
+        if (hWnd == IntPtr.Zero)
+        {
+            return 0;
+        }
+        IntPtr result;
+        IntPtr ret = SendMessageTimeout(hWnd, Msg, wParam, lParam, SMTO_ABORTIFHUNG, ImeSendTimeoutMs, out result);
+        if (ret == IntPtr.Zero)
+        {
+            ImeSendFailed = true;
+            return 0;
+        }
+        return unchecked((int)result.ToInt64());
+    }
 
     [DllImport("imm32.dll")]
     static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hWnd);
@@ -491,7 +541,7 @@ class ResidentTest : Form
         SyncKanaKeyWatcher();
     }
 
-    // 設定（KanaKeySuspend）に合わせて、キーの監視を開始・停止する。
+    // 設定（KanaKeySuspend、SuspendKey）に合わせて、キーの監視を開始・停止する・キーを切り替える。
     // 使わない設定のときは、キーボードフックそのものを入れない
     private void SyncKanaKeyWatcher()
     {
@@ -502,7 +552,7 @@ class ResidentTest : Form
         bool needed = KanaKeyMode != 0 && !exiting;
         if (needed && kanaKeyWatcher == null)
         {
-            kanaKeyWatcher = new KanaKeyWatcher(() =>
+            kanaKeyWatcher = new KanaKeyWatcher(suspendKey, () =>
             {
                 try
                 {
@@ -518,11 +568,17 @@ class ResidentTest : Form
             });
             kanaKeyWatcher.Start();
         }
+        else if (needed && kanaKeyWatcher.Key != suspendKey)
+        {
+            // 設定でキーが変わったときは、フックを入れたまま、監視するキーだけ切り替える
+            kanaKeyWatcher.Key = suspendKey;
+            AppLog.Info($"一時停止キーを変更しました（{SuspendKeyInfo.Label(suspendKey)}）");
+        }
         else if (!needed && kanaKeyWatcher != null)
         {
             kanaKeyWatcher.Dispose();
             kanaKeyWatcher = null;
-            AppLog.Info("カタカナ・ひらがなキーの監視を停止しました");
+            AppLog.Info("一時停止キーの監視を停止しました");
         }
     }
 
@@ -685,7 +741,7 @@ class ResidentTest : Form
             InitializeAppConfigCore();
             // ログの設定（出力の有無、レベル、サイズ）を反映する
             AppLog.ReloadSettings();
-            // カタカナ・ひらがなキーの監視を、設定に合わせて開始・停止する
+            // 一時停止キーの監視を、設定に合わせて開始・停止する・キーを切り替える
             currentInstance?.SyncKanaKeyWatcher();
             // トレイメニューの「一時停止（N分）」「しばらく停止（N分）」の分数を、設定に合わせる
             currentInstance?.UpdateSuspendMenu();
@@ -740,6 +796,8 @@ class ResidentTest : Form
         SuspendFewInterval = ParseInt(GetSetting("SuspendFewTime"));
         SuspendInterval = ParseInt(GetSetting("SuspendTime"));
         KanaKeyMode = ParseInt(GetSetting("KanaKeySuspend"));
+        suspendKey = SuspendKeyInfo.Parse(GetSetting("SuspendKey"));
+        SuspendImeMode = ParseInt(GetSetting("SuspendIme"));
         noKeyInputInterval = (int)Math.Round(ParseDouble(GetSetting("NoKeyInputTime")) * 60 * 1000);
 
         // MS-IME入力設定(スペース/句読点切替)の有効/無効
@@ -1090,7 +1148,11 @@ class ResidentTest : Form
         menuPunctuation = new ToolStripMenuItem();
         // menuPunctuation.Text = "句読点切替(&P)";
         menuPunctuation.Text = "「" + PunctuationText[(val[ConfigPunctuation][1] >> 16) & 0x3] + "」に切替(&P)";
-        menuPunctuation.Click += new EventHandler(Punctuation_Click);
+        menuPunctuation.Click += new EventHandler((sender, e) =>
+        {
+            Punctuation_Click(sender, e);
+            RestoreForegroundAfterMenu("Punctuation");
+        });
 
         ToolStripSeparator separator5 = new ToolStripSeparator();
         separatorSpace = separator5;
@@ -1099,7 +1161,11 @@ class ResidentTest : Form
         // menuSpace.Text = "スペース切替(&S)";
         menuSpace.Text = SpaceWidthText[val[ConfigSpaceWidth][1]] + "スペースに切替(&S)";
 
-        menuSpace.Click += new EventHandler(Space_Click);
+        menuSpace.Click += new EventHandler((sender, e) =>
+        {
+            Space_Click(sender, e);
+            RestoreForegroundAfterMenu("Space");
+        });
 
         ToolStripSeparator separator6 = new ToolStripSeparator();
 
@@ -1469,7 +1535,7 @@ class ResidentTest : Form
         await SuspendAsync(TimeSpan.FromMinutes(SuspendInterval), "クリック");
     }
 
-    // 「カタカナ・ひらがな・ローマ字キー」が押されたとき（UIスレッドで呼ぶ）。キー自体の動作（IMEの切り替え）は妨げない。
+    // 一時停止キー（SuspendKey で選んだキー。既定は「カタカナ・ひらがな・ローマ字キー」）が押されたとき（UIスレッドで呼ぶ）。キー自体の動作（IMEの切り替え）は妨げない。
     //  動作中: 設定（KanaKeySuspend）で選んだ「一時停止」または「しばらく停止」の時間だけ、自動制御を止める
     //  停止中: 再開する（メニューの「一時停止」「しばらく停止」で止めた場合も同じ）
     private void OnKanaKeyPressed()
@@ -1480,18 +1546,19 @@ class ResidentTest : Form
         }
         if (IsSuspended)
         {
-            Resume("カタカナ・ひらがなキー");
+            Resume(SuspendKeyInfo.Label(suspendKey));
         }
         else
         {
             int minutes = KanaKeyMode == 1 ? SuspendFewInterval : SuspendInterval;
-            _ = SuspendAsync(TimeSpan.FromMinutes(minutes), "カタカナ・ひらがなキー");
+            _ = SuspendAsync(TimeSpan.FromMinutes(minutes), SuspendKeyInfo.Label(suspendKey), true);
         }
     }
 
     // 自動制御を止め、指定の時間が過ぎたら自動で再開する。
     // すでに止めている間に呼ばれたときは、前の待機を取り消して、時間を数え直す。
-    private async Task SuspendAsync(TimeSpan duration, string trigger)
+    // fromKey: 一時停止キーから呼ばれた場合は true（IME設定の対象を、押した時点の前面ウィンドウに固定する）
+    private async Task SuspendAsync(TimeSpan duration, string trigger, bool fromKey = false)
     {
         CancellationTokenSource previous = suspendCts;
         var cts = new CancellationTokenSource();
@@ -1505,6 +1572,7 @@ class ResidentTest : Form
         UpdateIconText();
         UpdateSuspendMenu();
         AppLog.Info($"{trigger}により、{duration.TotalMinutes}分間一時停止します({suspendUntil}まで)");
+        _ = ApplySuspendImeAsync(cts, fromKey);
 
         try
         {
@@ -1528,6 +1596,312 @@ class ResidentTest : Form
         UpdateIconText();
         UpdateSuspendMenu();
         AppLog.Info("時間が経過したため、再開しました");
+    }
+
+    // 一時停止に入るときに、設定（SuspendIme）に従って、IMEをオフ / オンへ直接セットする（切り替えではない）。
+    // 少し待ってから行う理由:
+    //  ・キーで止めたとき、キー本来の動作（「カタカナ・ひらがな・ローマ字」ならIMEオン）が、このあとに届くため
+    //  ・メニューで止めたとき、メニューが閉じて、元のウィンドウへフォーカスが戻るのを待つため
+    // 待つ間に再開や数え直しがあったときは、何もしない
+    // fromKey が true（一時停止キー）のとき:
+    //  ・押した時点の前面ウィンドウを覚え、待機後に変わっていたら、IMEは操作しない（切り替え先のIMEを触らないため）
+    //  ・押した時点で、前面がこのアプリ自身のウィンドウ（設定画面など）なら、IMEは操作しない
+    //  ・前面ウィンドウを戻す処理は行わない（キーを押す時点で、入力先が前面にあるため。ウィンドウには触れない）
+    private async Task ApplySuspendImeAsync(CancellationTokenSource cts, bool fromKey)
+    {
+        if (SuspendImeMode != 1 && SuspendImeMode != 2)
+        {
+            return;
+        }
+        // フォーカスが戻ったかを確認するための情報（Debug出力のみ。ウィンドウタイトルはログファイルへ書かない）
+        IntPtr foregroundBefore = GetForegroundWindow();
+        Debug.WriteLine($"[SuspendIme] 停止直後の前面ウィンドウ: {DescribeWindow(foregroundBefore)}");
+        if (fromKey && (foregroundBefore == IntPtr.Zero || GetProcessIdOf(foregroundBefore) == (uint)Environment.ProcessId))
+        {
+            Debug.WriteLine("[SuspendIme] キー押下時の前面がこのアプリ自身（または無し）のため、IMEは操作しません");
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(SuspendImeKeyDelayMs, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("[SuspendIme] 待機中に再開または数え直しがあったため、IMEは操作しません");
+            return;
+        }
+        if (!ReferenceEquals(suspendCts, cts) || exiting)
+        {
+            Debug.WriteLine("[SuspendIme] 待機後に停止状態が変わっていたため、IMEは操作しません");
+            return;
+        }
+
+        IntPtr foregroundAfter = GetForegroundWindow();
+        Debug.WriteLine($"[SuspendIme] 待機後の前面ウィンドウ: {DescribeWindow(foregroundAfter)}");
+        if (fromKey && foregroundAfter != foregroundBefore)
+        {
+            AppLog.Info("一時停止キーを押したあとに前面のウィンドウが変わったため、IMEは操作しませんでした");
+            return;
+        }
+
+        // メニューから止めたときは、AlwaysIME自身の（見えない）ウィンドウが前面のまま残る。
+        // そのままでは、AlwaysIME自身のIMEを操作してしまうため、直前に使っていたウィンドウへ前面を戻す
+        if (!fromKey)
+        {
+            try
+            {
+                if (!await RestoreExternalForegroundAsync(cts.Token, "SuspendIme"))
+                {
+                    AppLog.Warn("一時停止時のIME設定: 元のウィンドウへ前面を戻せなかったため、IMEは操作しません");
+                    return;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                Debug.WriteLine("[SuspendIme] 前面を戻す間に再開または数え直しがあったため、IMEは操作しません");
+                return;
+            }
+            if (!ReferenceEquals(suspendCts, cts) || exiting)
+            {
+                return;
+            }
+        }
+
+        bool wantOn = SuspendImeMode == 2;
+        IntPtr wnd = GetFocusedImeWindow("一時停止時のIME設定", out IntPtr focus);
+        if (wnd == IntPtr.Zero)
+        {
+            return;
+        }
+        Debug.WriteLine($"[SuspendIme] IME操作の対象フォーカス: {DescribeWindow(focus)}");
+
+        IntPtr foregroundAtSet = GetForegroundWindow();
+        TryGetImeOpen(wnd, out bool wasOn);
+        bool ok = TrySetImeOpen(wnd, wantOn, out bool isOn);
+        Debug.WriteLine($"[SuspendIme] IMEウィンドウ=0x{wnd.ToInt64():X} 設定前={(wasOn ? "オン" : "オフ")} 目標={(wantOn ? "オン" : "オフ")} 設定後={(isOn ? "オン" : "オフ")} 応答={(ImeSendFailed ? "なし" : "あり")}");
+
+        // 設定した直後は目標の状態でも、IME側で遅れて処理されるキー本来の動作で、戻されることがある。
+        // 少し待ってもう一度確認し、違っていれば1回だけ再設定する
+        try
+        {
+            await Task.Delay(SuspendImeRecheckDelayMs, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("[SuspendIme] 再確認の待機中に再開または数え直しがあったため、再確認しません");
+            return;
+        }
+        if (!ReferenceEquals(suspendCts, cts) || exiting)
+        {
+            return;
+        }
+        if (GetForegroundWindow() != foregroundAtSet)
+        {
+            // 入力先が変わった。別のアプリのIMEは触らない
+            Debug.WriteLine("[SuspendIme] 再確認の前に前面ウィンドウが変わったため、再確認しません");
+            ReportSuspendIme(ok, false, wantOn);
+            return;
+        }
+        IntPtr wnd2 = GetFocusedImeWindow("一時停止時のIME再確認", out _);
+        if (wnd2 == IntPtr.Zero)
+        {
+            ReportSuspendIme(ok, false, wantOn);
+            return;
+        }
+        bool nowOk = TryGetImeOpen(wnd2, out bool nowOn) && nowOn == wantOn;
+        bool resent = false;
+        if (!nowOk)
+        {
+            Debug.WriteLine($"[SuspendIme] 再確認: 状態が目標と違うため、再設定します（現在={(nowOn ? "オン" : "オフ")}）");
+            resent = true;
+            nowOk = TrySetImeOpen(wnd2, wantOn, out nowOn);
+            Debug.WriteLine($"[SuspendIme] 再設定後={(nowOn ? "オン" : "オフ")} 応答={(ImeSendFailed ? "なし" : "あり")}");
+        }
+        ReportSuspendIme(nowOk, resent, wantOn);
+    }
+
+    // 一時停止に入ってから、IMEを直接セットするまでの待ち時間（ミリ秒）。
+    // キー本来の動作（「カタカナ・ひらがな・ローマ字」ならIMEオン）が先に届くのを待つための時間。
+    // 短くすると、押した直後の入力の取りこぼしは減るが、IMEオンに上書きされやすくなる
+    // （上書きされた場合は、下の再確認で再設定される）。長くすると、その逆になる
+    private const int SuspendImeKeyDelayMs = 150;
+
+    // IMEをセットしてから、状態を再確認するまでの待ち時間（ミリ秒）。
+    // 遅れて処理されたキー本来の動作でIMEの状態が戻されていないかを確かめ、戻っていたら1回だけ再設定する
+    private const int SuspendImeRecheckDelayMs = 200;
+
+    private static void ReportSuspendIme(bool success, bool resent, bool wantOn)
+    {
+        string state = wantOn ? "オン" : "オフ";
+        if (success)
+        {
+            AppLog.Info(resent
+                ? $"一時停止に合わせて、IMEを{state}にしました（再設定しました）"
+                : $"一時停止に合わせて、IMEを{state}にしました");
+        }
+        else
+        {
+            AppLog.Warn($"一時停止時に、IMEを{state}にできませんでした");
+        }
+    }
+
+    // 入力先（フォーカスのあるウィンドウ）のIMEのウィンドウを得る。得られなければ IntPtr.Zero
+    private static IntPtr GetFocusedImeWindow(string tag, out IntPtr focus)
+    {
+        focus = IntPtr.Zero;
+        GUITHREADINFO gti = new GUITHREADINFO();
+        gti.cbSize = Marshal.SizeOf(gti);
+        if (!GetGUIThreadInfo(0, ref gti))
+        {
+            AppLog.Warn($"{tag}: GetGUIThreadInfo failed");
+            return IntPtr.Zero;
+        }
+        focus = gti.hwndFocus;
+        IntPtr wnd = ImmGetDefaultIMEWnd(gti.hwndFocus);
+        if (wnd == IntPtr.Zero)
+        {
+            AppLog.Warn($"{tag}: IMEのウィンドウを取得できませんでした");
+        }
+        return wnd;
+    }
+
+    // IMEのオン/オフを読む。応答がなければ false（isOpen は信用しない）
+    private static bool TryGetImeOpen(IntPtr wnd, out bool isOpen)
+    {
+        ImeSendFailed = false;
+        isOpen = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
+        return !ImeSendFailed;
+    }
+
+    // IMEのオン/オフを設定して、読み直す。応答があり、目標の状態になっていれば true
+    private static bool TrySetImeOpen(IntPtr wnd, bool wantOn, out bool isOn)
+    {
+        ImeSendFailed = false;
+        SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, wantOn ? (IntPtr)1 : IntPtr.Zero);
+        isOn = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
+        return !ImeSendFailed && isOn == wantOn;
+    }
+
+    // トレイメニューを操作したあと、AlwaysIME自身の（見えない）ウィンドウが前面に残っていたら、
+    // 直前に使っていた外部アプリのウィンドウへ、前面を戻す。
+    //  戻り値: 戻す必要がなかった、または戻せた場合は true。戻せなかった場合は false
+    //  （戻す先が無い・閉じられた・最小化されている、または、前面にならなかった）
+    private static async Task<bool> RestoreExternalForegroundAsync(CancellationToken token, string tag)
+    {
+        IntPtr foreground = GetForegroundWindow();
+        if (GetProcessIdOf(foreground) != (uint)Environment.ProcessId)
+        {
+            return true;   // すでに、外部のアプリが前面にある
+        }
+        IntPtr last = lastExternalWindow;
+        Debug.WriteLine($"[{tag}] このアプリ自身が前面です。戻す先: {DescribeWindow(last)}");
+        if (last == IntPtr.Zero || !IsWindow(last) || !IsWindowVisible(last) || IsIconic(last))
+        {
+            Debug.WriteLine($"[{tag}] 戻す先のウィンドウが見つかりません");
+            return false;
+        }
+        SetForegroundWindow(last);
+        for (int i = 0; i < 10 && GetForegroundWindow() != last; i++)
+        {
+            await Task.Delay(30, token);
+        }
+        bool restored = GetForegroundWindow() == last;
+        if (restored)
+        {
+            await Task.Delay(50, token);   // フォーカスが落ち着くのを待つ
+        }
+        Debug.WriteLine($"[{tag}] 前面を戻した後: {DescribeWindow(GetForegroundWindow())} / {(restored ? "戻りました" : "戻れませんでした")}");
+        return restored;
+    }
+
+    // スペース・句読点の切替メニューを押したあとに、前面を元のウィンドウへ戻す。
+    // メニューが閉じるのを少し待ってから行う
+    private async void RestoreForegroundAfterMenu(string tag)
+    {
+        try
+        {
+            await Task.Delay(150);
+            if (exiting)
+            {
+                return;
+            }
+            if (!await RestoreExternalForegroundAsync(CancellationToken.None, tag))
+            {
+                AppLog.Warn("メニュー操作のあと、元のウィンドウへ前面を戻せませんでした");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn($"メニュー操作のあと、前面を戻す処理に失敗しました: {ex.Message}");
+        }
+    }
+
+    // 直前に使っていた「外部のアプリ」のウィンドウ（メニューから止めたとき、前面を戻す先）。
+    // このアプリ自身のウィンドウと、タスクバー・通知領域まわりのウィンドウは対象にしない
+    private static IntPtr lastExternalWindow;
+    private static readonly HashSet<string> ShellWindowClasses = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Shell_TrayWnd",                          // タスクバー
+        "Shell_SecondaryTrayWnd",                 // 2枚目以降のモニターのタスクバー
+        "NotifyIconOverflowWindow",               // 通知領域のオーバーフロー（Windows 10）
+        "TopLevelWindowForOverflowXamlIsland",    // 通知領域のオーバーフロー（Windows 11）
+    };
+
+    // 監視のたびに呼ぶ。前面が外部のアプリなら、そのウィンドウを覚える
+    private static void TrackExternalForeground()
+    {
+        IntPtr h = GetForegroundWindow();
+        if (h == IntPtr.Zero || h == lastExternalWindow)
+        {
+            return;
+        }
+        uint pid = GetProcessIdOf(h);
+        if (pid == 0 || pid == (uint)Environment.ProcessId)
+        {
+            return;
+        }
+        var cls = new StringBuilder(256);
+        if (GetClassName(h, cls, cls.Capacity) > 0 && ShellWindowClasses.Contains(cls.ToString()))
+        {
+            return;
+        }
+        lastExternalWindow = h;
+    }
+
+    // Debug出力用。ウィンドウのハンドル、プロセス名、タイトルを1行にまとめる
+    private static string DescribeWindow(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero)
+        {
+            return "なし(0x0)";
+        }
+        string process = "?";
+        uint pid = GetProcessIdOf(hWnd);
+        if (pid != 0)
+        {
+            try
+            {
+                process = Process.GetProcessById((int)pid).ProcessName;
+            }
+            catch (Exception)
+            {
+                // すでに終了している、またはアクセスできない
+            }
+        }
+        var title = new StringBuilder(256);
+        GetWindowText(hWnd, title, title.Capacity);
+        return $"0x{hWnd.ToInt64():X} pid={pid} {process} 「{title}」";
+    }
+
+    // ウィンドウを持つプロセスのIDを返す。取得できないときは 0
+    private static uint GetProcessIdOf(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero)
+        {
+            return 0;
+        }
+        return GetWindowThreadProcessId(hWnd, out uint pid) != 0 ? pid : 0;
     }
 
     // 停止中なら再開する（待機中の自動再開も取り消す）。停止していなければ何もしない
@@ -1865,6 +2239,7 @@ class ResidentTest : Form
     // 半角カナ/全角英数/カタカナ モードを強制的に「ひらがな」モードに変更する
     void MonitorActiveWindow()
     {
+        TrackExternalForeground();
         // IME状態の取得
         GUITHREADINFO gti = new GUITHREADINFO();
         gti.cbSize = Marshal.SizeOf(gti);
@@ -1880,8 +2255,19 @@ class ResidentTest : Form
         imwd = ImmGetDefaultIMEWnd(gti.hwndFocus);
 
         // IMEの有効/無効の状態を確認
+        int prevImeConvMode = imeConvMode;
+        bool prevImeEnabled = imeEnabled;
+        ImeSendFailed = false;
         imeConvMode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
         imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
+        if (ImeSendFailed)
+        {
+            // 応答がない（固まっているアプリなど）。「IMEがオフ」とは区別して、今回の判定は見送る
+            imeConvMode = prevImeConvMode;
+            imeEnabled = prevImeEnabled;
+            Debug.WriteLine("IMEから応答がなかったため、今回の判定は見送ります");
+            return;
+        }
 
         Debug.WriteLine($"{imeEnabled} status code:{imeConvMode}");
         if (!imeEnabled & imeConvMode == IME_CMODE_DISABLED)
