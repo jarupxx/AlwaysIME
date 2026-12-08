@@ -1600,7 +1600,7 @@ class ResidentTest : Form
 
         try
         {
-            await Task.Delay(150, cts.Token);
+            await Task.Delay(SuspendImeKeyDelayMs, cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -1697,6 +1697,14 @@ class ResidentTest : Form
         ReportSuspendIme(nowOk, resent, wantOn);
     }
 
+    // 一時停止に入ってから、IMEを直接セットするまでの待ち時間（ミリ秒）。
+    // キー本来の動作（「カタカナ・ひらがな・ローマ字」ならIMEオン）が先に届くのを待つための時間。
+    // 短くすると、押した直後の入力の取りこぼしは減るが、IMEオンに上書きされやすくなる
+    // （上書きされた場合は、下の再確認で再設定される）。長くすると、その逆になる
+    private const int SuspendImeKeyDelayMs = 150;
+
+    // IMEをセットしてから、状態を再確認するまでの待ち時間（ミリ秒）。
+    // 遅れて処理されたキー本来の動作でIMEの状態が戻されていないかを確かめ、戻っていたら1回だけ再設定する
     private const int SuspendImeRecheckDelayMs = 200;
 
     private static void ReportSuspendIme(bool success, bool resent, bool wantOn)
