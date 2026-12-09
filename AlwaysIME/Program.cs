@@ -1112,7 +1112,6 @@ class ResidentTest : Form
         ToolStripMenuItem menuItemModeOn = new ToolStripMenuItem("IMEオン");
         menuItemModeOn.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_ON));
         ToolStripMenuItem menuItemModeOff = new ToolStripMenuItem("IMEオフ");
-        menuItemModeOff.Enabled = false;
         menuItemModeOff.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_OFF));
         ToolStripMenuItem menuItemModeGlobal = new ToolStripMenuItem("グローバル");
         menuItemModeGlobal.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_GLOBAL));
