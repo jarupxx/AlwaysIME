@@ -1237,10 +1237,66 @@ class ResidentTest : Form
     // ダークモード用のトレイメニュー描画。
     // 標準のレンダラーはセパレーターを背景色と無関係に明るい灰色で描画するため、
     // 背景を塗りつぶしてからダーク向けの色で線を描画する。
+    // 外枠も標準の色（明るい灰色）のままだと、ダークの背景と噛み合わず途切れて見えるため、
+    // 背景・左端の列・外枠を同じ配色にそろえて、メニュー全体を一体に見せる。
     private sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
     {
         private static readonly Color MenuBackColor = Color.FromArgb(32, 32, 32);
         private static readonly Color SeparatorColor = Color.FromArgb(96, 96, 96);
+        private static readonly Color MenuBorderColor = Color.FromArgb(96, 96, 96);
+        private static readonly Color MenuItemSelectedColor = Color.FromArgb(62, 62, 62);
+
+        public DarkMenuRenderer() : base(new DarkMenuColorTable())
+        {
+        }
+
+        // 標準の描画が参照する色もダーク向けにそろえる（左端の列のグラデーションや枠の色が明るく残らないようにする）
+        private sealed class DarkMenuColorTable : ProfessionalColorTable
+        {
+            public override Color MenuBorder => MenuBorderColor;
+            public override Color ToolStripDropDownBackground => MenuBackColor;
+            public override Color ImageMarginGradientBegin => MenuBackColor;
+            public override Color ImageMarginGradientMiddle => MenuBackColor;
+            public override Color ImageMarginGradientEnd => MenuBackColor;
+            // 選択中（マウスオーバー・キー選択）の項目の背景と枠
+            public override Color MenuItemSelected => MenuItemSelectedColor;
+            public override Color MenuItemBorder => MenuItemSelectedColor;
+        }
+
+        // メニュー全体を同じ背景色で塗る
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            using (var backBrush = new SolidBrush(MenuBackColor))
+            {
+                e.Graphics.FillRectangle(backBrush, e.AffectedBounds);
+            }
+        }
+
+        // 外枠は四辺を同じ色・同じ太さで、最後に描く（左端の列や項目の背景に上書きされない）
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            if (e.ToolStrip is ToolStripDropDown)
+            {
+                Rectangle r = new Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
+                using (var borderPen = new Pen(MenuBorderColor))
+                {
+                    e.Graphics.DrawRectangle(borderPen, r);
+                }
+            }
+            else
+            {
+                base.OnRenderToolStripBorder(e);
+            }
+        }
+
+        // 標準では、チェックを置く左端の列が明るい色で塗られる。背景と同じ色にして、白いチェックを見えるようにする
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
+        {
+            using (var backBrush = new SolidBrush(MenuBackColor))
+            {
+                e.Graphics.FillRectangle(backBrush, e.AffectedBounds);
+            }
+        }
 
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
         {
