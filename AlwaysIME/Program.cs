@@ -521,6 +521,177 @@ class ResidentTest : Form
     // 2: 、．
     // 3: ，。
 
+    // ---- ウィンドウ切替・タイトル変更の通知（SetWinEventHook） ----
+    // ポーリング（timer）に加えて、OSからの通知でも MonitorActiveWindow を呼ぶ。
+    //  ・EVENT_SYSTEM_FOREGROUND  : 前面のウィンドウが切り替わった瞬間
+    //  ・EVENT_OBJECT_NAMECHANGE  : 前面ウィンドウのタイトルが変わった瞬間
+    // WINEVENT_OUTOFCONTEXT なので、他プロセスにDLLは入らない。コールバックは、フックを入れたUIスレッドで呼ばれる。
+    // タイマーは止めない。IMEの変換モードを戻す処理（カタカナ等 → ひらがな）や、無入力の判定が、時間経過で動くため。
+    // 通知が来る環境ではタイマーの間隔（intervalTime）を長くしても、切替への反応は遅れない。
+    private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    private const uint EVENT_OBJECT_NAMECHANGE = 0x800C;
+    private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+    private const int OBJID_WINDOW = 0;
+    private const int CHILDID_SELF = 0;
+    private const int WinEventMinGapMs = 10;     // 通知への反応は待たずに行う。ただし直前の処理からこの時間以内に届いた通知は、この時間が過ぎてから1回にまとめる
+    private const uint EVENT_OBJECT_FOCUS = 0x8005;   // フォーカスの移動（入力欄をクリックしたとき、など）
+    private const uint GA_ROOT = 2;
+    private const int WinEventRetryMs = 30;           // 反映できなかったときの再試行の間隔（最初の WinEventFastRetries 回）。切替直後のIMEの準備を短い間隔で待つ
+    private const int WinEventFastRetries = 10;       // 30ms × 10回 = 0.3秒。これで反映できなければ、あとはポーリング（timer）に任せる
+
+    private delegate void WinEventProc(IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+        int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmodWinEventProc,
+        WinEventProc lpfnWinEventProc, uint idProcess, uint idThread, uint dwFlags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWinEvent(IntPtr hWinEventHook);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hwnd, uint gaFlags);
+
+    private WinEventProc winEventProc;           // フックの間、GCに回収されないよう保持しておく
+    private IntPtr foregroundHook = IntPtr.Zero;
+    private IntPtr nameChangeHook = IntPtr.Zero;
+    private IntPtr focusHook = IntPtr.Zero;
+    private System.Windows.Forms.Timer winEventTimer;
+    private int winEventRetryCount;
+    private long lastWindowCheckTick;
+    // 直前の MonitorActiveWindow が、前面のウィンドウへIMEの設定をまだ反映できていない（IMEが無効・応答なし・設定の失敗）とき true。
+    // 起動直後は入力欄がなくIMEが無効で、入力欄をクリックして初めて有効になるアプリがある。反映できるまで、再試行を続けるために使う
+    private static bool windowCheckPending;
+    // 前面のウィンドウでIMEが「無効」になったのを見たら true。IMEが有効に戻ったとき、タイトルが同じでも、IMEの設定をもう一度反映する。
+    // 切替の通知は早く届くので、アプリがIMEの設定を終える前の一時的な状態へ反映してしまうことがある（ClassiNy など）。
+    // 入力欄をクリックするとIMEのコンテキストが作り直され、閉じた状態に戻る。そのときに反映し直すために使う
+    private static bool imeContextLost;
+
+    // UIスレッドで呼ぶ。失敗してもポーリングだけで動き続ける
+    private void InstallWinEventHooks()
+    {
+        winEventTimer = new System.Windows.Forms.Timer();
+        winEventTimer.Interval = WinEventMinGapMs;
+        winEventTimer.Tick += WinEventTimer_Tick;
+
+        winEventProc = OnWinEvent;
+        foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero, winEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+        int fgError = foregroundHook == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+        nameChangeHook = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE,
+            IntPtr.Zero, winEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+        int nameError = nameChangeHook == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+        focusHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS,
+            IntPtr.Zero, winEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+        int focusError = focusHook == IntPtr.Zero ? Marshal.GetLastWin32Error() : 0;
+
+        if (foregroundHook != IntPtr.Zero && nameChangeHook != IntPtr.Zero && focusHook != IntPtr.Zero)
+        {
+            AppLog.Info("ウィンドウ切替・タイトル変更・フォーカス移動の通知を開始しました");
+        }
+        else
+        {
+            AppLog.Warn($"ウィンドウの通知を開始できませんでした（切替: {(foregroundHook != IntPtr.Zero ? "成功" : "エラー " + fgError)}、タイトル: {(nameChangeHook != IntPtr.Zero ? "成功" : "エラー " + nameError)}、フォーカス: {(focusHook != IntPtr.Zero ? "成功" : "エラー " + focusError)}）。ポーリングのみで動作します");
+        }
+    }
+
+    private void UninstallWinEventHooks()
+    {
+        winEventTimer?.Stop();
+        if (foregroundHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(foregroundHook);
+            foregroundHook = IntPtr.Zero;
+        }
+        if (nameChangeHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(nameChangeHook);
+            nameChangeHook = IntPtr.Zero;
+        }
+        if (focusHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(focusHook);
+            focusHook = IntPtr.Zero;
+        }
+    }
+
+    // OSからの通知。ここで MonitorActiveWindow まで行う（切替の瞬間に割り込むため、待たない）
+    private void OnWinEvent(IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
+        int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
+    {
+        if (IsSuspended)
+        {
+            return;
+        }
+        if (eventType == EVENT_OBJECT_NAMECHANGE)
+        {
+            // ウィンドウ自身の名前の変更で、かつ前面のウィンドウのものだけを扱う（他は大量に届く）
+            if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || hwnd == IntPtr.Zero || hwnd != GetForegroundWindow())
+            {
+                return;
+            }
+        }
+        else if (eventType == EVENT_OBJECT_FOCUS)
+        {
+            // 前面のウィンドウの中（入力欄などの子ウィンドウを含む）へフォーカスが移ったときだけ扱う
+            if (hwnd == IntPtr.Zero || GetAncestor(hwnd, GA_ROOT) != GetForegroundWindow())
+            {
+                return;
+            }
+        }
+        Debug.WriteLine($"WinEvent:{(eventType == EVENT_SYSTEM_FOREGROUND ? "前面切替" : eventType == EVENT_OBJECT_FOCUS ? "フォーカス移動" : "タイトル変更")} ハンドル:0x{hwnd.ToInt64():X}");
+        RequestWindowCheck();
+    }
+
+    // 通知を受けたときに呼ぶ（UIスレッド）。直前の処理から WinEventMinGapMs 以上たっていれば、その場で MonitorActiveWindow を呼ぶ。
+    // それより短い間隔で届いた通知は、WinEventMinGapMs が過ぎてから1回にまとめる
+    private void RequestWindowCheck()
+    {
+        if (winEventTimer == null)
+        {
+            return;
+        }
+        winEventRetryCount = 0;
+        long elapsed = Environment.TickCount64 - lastWindowCheckTick;
+        if (elapsed >= WinEventMinGapMs)
+        {
+            RunWindowCheck();
+        }
+        else
+        {
+            winEventTimer.Stop();
+            winEventTimer.Interval = (int)Math.Max(1, WinEventMinGapMs - elapsed);
+            winEventTimer.Start();
+        }
+    }
+
+    private void WinEventTimer_Tick(object sender, EventArgs e)
+    {
+        RunWindowCheck();
+    }
+
+    private void RunWindowCheck()
+    {
+        winEventTimer.Stop();
+        if (IsSuspended)
+        {
+            return;
+        }
+        lastWindowCheckTick = Environment.TickCount64;
+        MonitorActiveWindow();
+        // まだ反映できていなければ、短い間隔で WinEventFastRetries 回までやり直す。
+        // それでも反映できなければ、ここでは打ち切る。ポーリング（timer）が intervalTime ごとに同じ判定をしていて、
+        // 反映できるまで（入力欄をクリックしてIMEが有効になるまで）続けてくれる。新しい通知が来たときは、数え直す。
+        // PassList・タイトルが空のウィンドウは「反映しないもの」なので、そもそも再試行しない
+        if (windowCheckPending && winEventRetryCount < WinEventFastRetries)
+        {
+            winEventRetryCount++;
+            winEventTimer.Interval = WinEventRetryMs;
+            winEventTimer.Start();
+        }
+    }
+
     public ResidentTest()
     {
         this.ShowInTaskbar = false;
@@ -530,6 +701,7 @@ class ResidentTest : Form
         this.timer.Interval = imeInterval;
         this.timer.Tick += new EventHandler(Timer_Tick);
         this.timer.Start();
+        InstallWinEventHooks();
         this.lastInputTime = DateTime.Now;
     }
 
@@ -1042,6 +1214,7 @@ class ResidentTest : Form
             Space_Click(this, EventArgs.Empty);
         }
         RestoreKeyAssignment();
+        UninstallWinEventHooks();
         kanaKeyWatcher?.Dispose();
         icon.Visible = false;
         icon.Dispose();
@@ -1119,12 +1292,12 @@ class ResidentTest : Form
         ToolStripSeparator separator2 = new ToolStripSeparator();
 
         ToolStripMenuItem updateTimeMenuItem = new ToolStripMenuItem("更新間隔");
-        ToolStripMenuItem menuInterval1 = new ToolStripMenuItem("100 ms");
-        menuInterval1.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(100));
-        ToolStripMenuItem menuInterval2 = new ToolStripMenuItem("200 ms");
+        ToolStripMenuItem menuInterval1 = new ToolStripMenuItem("高速（66 ms）");
+        menuInterval1.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(66));
+        ToolStripMenuItem menuInterval2 = new ToolStripMenuItem("標準（200 ms）");
         menuInterval2.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(200));
-        ToolStripMenuItem menuInterval3 = new ToolStripMenuItem("500 ms");
-        menuInterval3.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(500));
+        ToolStripMenuItem menuInterval3 = new ToolStripMenuItem("低速（1000 ms）");
+        menuInterval3.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(1000));
 
         ToolStripSeparator separator3 = new ToolStripSeparator();
 
@@ -1591,6 +1764,7 @@ class ResidentTest : Form
         suspendCts = null;
         cts.Dispose();
         this.timer.Start();
+        RequestWindowCheck();   // 再開の直後に、いまの前面ウィンドウへ合わせる
         SetIcon(ICON_GREEN);
         UpdateIconText();
         UpdateSuspendMenu();
@@ -1915,6 +2089,7 @@ class ResidentTest : Form
         cts.Cancel();
         cts.Dispose();
         this.timer.Start();
+        RequestWindowCheck();   // 再開の直後に、いまの前面ウィンドウへ合わせる
         SetIcon(ICON_GREEN);
         UpdateIconText();
         UpdateSuspendMenu();
@@ -1965,7 +2140,8 @@ class ResidentTest : Form
         config.Save(ConfigurationSaveMode.Modified);
         ConfigurationManager.RefreshSection("appSettings");
 
-        // タイマーのインターバルを変更
+        // タイマーのインターバルを変更（imeInterval も更新する。一時停止からの再開時に timer.Interval へ戻す値のため）
+        imeInterval = interval;
         this.timer.Interval = interval;
     }
     private void Timer_Tick(object sender, EventArgs e)
@@ -2122,6 +2298,7 @@ class ResidentTest : Form
             {
                 Debug.WriteLine("IMEを有効にしました");
                 changeIme = true;
+                imeContextLost = false;
             }
             else
             {
@@ -2137,6 +2314,7 @@ class ResidentTest : Form
             {
                 Debug.WriteLine("IMEを無効にしました");
                 changeIme = true;
+                imeContextLost = false;
             }
             else
             {
@@ -2155,6 +2333,7 @@ class ResidentTest : Form
             Debug.WriteLine("SetImeOffList：IMEを無効にしました");
             changeIme = false;
             previousWindowTitle = foregroundWindowTitle;
+            imeContextLost = false;
         }
         else
         {
@@ -2170,6 +2349,7 @@ class ResidentTest : Form
         {
             Debug.WriteLine("IMEを有効にしました");
             changeIme = true;
+            imeContextLost = false;
         }
         else
         {
@@ -2238,6 +2418,7 @@ class ResidentTest : Form
     // 半角カナ/全角英数/カタカナ モードを強制的に「ひらがな」モードに変更する
     void MonitorActiveWindow()
     {
+        windowCheckPending = false;
         TrackExternalForeground();
         // IME状態の取得
         GUITHREADINFO gti = new GUITHREADINFO();
@@ -2246,6 +2427,7 @@ class ResidentTest : Form
         if (!GetGUIThreadInfo(0, ref gti))
         {
             AppLog.Warn("GetGUIThreadInfo failed");
+            windowCheckPending = true;
             // スタートアップやロック解除時に例外0x80004005が発生する
             //throw new System.ComponentModel.Win32Exception();
             return;
@@ -2265,6 +2447,7 @@ class ResidentTest : Form
             imeConvMode = prevImeConvMode;
             imeEnabled = prevImeEnabled;
             Debug.WriteLine("IMEから応答がなかったため、今回の判定は見送ります");
+            windowCheckPending = true;
             return;
         }
 
@@ -2272,6 +2455,8 @@ class ResidentTest : Form
         if (!imeEnabled & imeConvMode == IME_CMODE_DISABLED)
         {
             AppLog.Info("IMEが無効です");
+            windowCheckPending = true;   // 入力欄をクリックするとIMEが有効になるアプリがある。そのときに反映する
+            imeContextLost = true;       // 有効に戻ったときは、タイトルが同じでも反映し直す
             changeIme = false;
             SetIcon(ICON_GREEN);
             return;
@@ -2356,7 +2541,7 @@ class ResidentTest : Form
             SetIcon(ICON_GREEN);
             return;
         }
-        if (foregroundWindowTitle != previousWindowTitle)
+        if (foregroundWindowTitle != previousWindowTitle || imeContextLost)
         {
             if (ImeModeGlobal == IMEMODE_GLOBAL)
             {
@@ -2441,6 +2626,7 @@ class ResidentTest : Form
             previousWindowTitle = foregroundWindowTitle;
             previousimeEnabled = imeEnabled;
         }
+        windowCheckPending = foregroundWindowTitle != previousWindowTitle || imeContextLost;   // 設定に失敗した場合は、やり直す
         SetIcon(ICON_GREEN);
     }
 }
