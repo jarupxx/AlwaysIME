@@ -313,6 +313,10 @@ class ResidentTest : Form
     const int IMEMODE_OFF = 2;
     const int IMEMODE_GLOBAL = 3;
     static int ImeModeGlobal = IMEMODE_ON;
+    // トレイメニュー「更新間隔」の3段階（ミリ秒）
+    const int IntervalHighPerformance = 66;
+    const int IntervalBalanced = 200;
+    const int IntervalDebug = 1000;
     // モード2（既定がIMEオフ）では、ImeOffList / ImeOffTitle に載せたものが例外として「IMEオン」になる。
     // 設定キー名は互換性のため変えず、画面上の表記だけをモードに合わせる
     internal static bool ListMeansOn => ImeModeGlobal == IMEMODE_OFF;
@@ -1238,6 +1242,23 @@ class ResidentTest : Form
         private static readonly Color MenuBackColor = Color.FromArgb(32, 32, 32);
         private static readonly Color SeparatorColor = Color.FromArgb(96, 96, 96);
 
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            Rectangle r = e.ImageRectangle;
+            var oldMode = e.Graphics.SmoothingMode;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var pen = new Pen(Color.White, 2f))
+            {
+                e.Graphics.DrawLines(pen, new[]
+                {
+                    new Point(r.Left + 3, r.Top + r.Height / 2),
+                    new Point(r.Left + r.Width / 2 - 1, r.Bottom - 5),
+                    new Point(r.Right - 3, r.Top + 4),
+                });
+            }
+            e.Graphics.SmoothingMode = oldMode;
+        }
+
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             Rectangle bounds = new Rectangle(Point.Empty, e.Item.Size);
@@ -1293,11 +1314,11 @@ class ResidentTest : Form
 
         ToolStripMenuItem updateTimeMenuItem = new ToolStripMenuItem("更新間隔");
         ToolStripMenuItem menuInterval1 = new ToolStripMenuItem("高速（66 ms）");
-        menuInterval1.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(66));
+        menuInterval1.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(IntervalHighPerformance));
         ToolStripMenuItem menuInterval2 = new ToolStripMenuItem("標準（200 ms）");
-        menuInterval2.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(200));
+        menuInterval2.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(IntervalBalanced));
         ToolStripMenuItem menuInterval3 = new ToolStripMenuItem("低速（1000 ms）");
-        menuInterval3.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(1000));
+        menuInterval3.Click += new EventHandler((sender, e) => ChangeIntervalAndSave(IntervalDebug));
 
         ToolStripSeparator separator3 = new ToolStripSeparator();
 
@@ -1389,6 +1410,21 @@ class ResidentTest : Form
         updateTimeMenuItem.DropDownItems.Add(menuInterval1);
         updateTimeMenuItem.DropDownItems.Add(menuInterval2);
         updateTimeMenuItem.DropDownItems.Add(menuInterval3);
+        // 選択中の項目にチェックを付ける。開く直前に現在の設定から決めるので、
+        // 設定画面や設定ファイルの再読み込みで値が変わった場合も追従する
+        updateModeMenuItem.DropDownOpening += (sender, e) =>
+        {
+            menuItemModeOn.Checked = ImeModeGlobal == IMEMODE_ON;
+            menuItemModeOff.Checked = ImeModeGlobal == IMEMODE_OFF;
+            menuItemModeGlobal.Checked = ImeModeGlobal == IMEMODE_GLOBAL;
+        };
+        updateTimeMenuItem.DropDownOpening += (sender, e) =>
+        {
+            // 3段階のどれにも当たらない値（設定画面で指定した値など）のときは、どれにもチェックを付けない
+            menuInterval1.Checked = imeInterval == IntervalHighPerformance;
+            menuInterval2.Checked = imeInterval == IntervalBalanced;
+            menuInterval3.Checked = imeInterval == IntervalDebug;
+        };
         menu.Items.Add(suspendFewMenuItem);
         menu.Items.Add(suspendMenuItem);
         menu.Items.Add(resumeMenuItem);
