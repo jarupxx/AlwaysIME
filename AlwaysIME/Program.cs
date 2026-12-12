@@ -279,7 +279,8 @@ class MainWindow
         RestartApplication();
     }
 
-    static void RestartApplication()
+    // 設定画面の「保存して再起動」からも呼ぶ（外部からの再起動シグナルと同じ手順）
+    internal static void RestartApplication()
     {
         AppLog.Info("再起動します");
         // 新しいプロセスを起動する前に、終了時のバックアップを済ませておく
@@ -1698,6 +1699,7 @@ class ResidentTest : Form
     }
     private void MenuItemShowConfig_Click(object sender, EventArgs e)
     {
+        bool restart = false;
         using (var configForm = new ConfigForm())
         {
             if (configForm.ShowDialog() == DialogResult.OK)
@@ -1707,7 +1709,13 @@ class ResidentTest : Form
                 InitializeAppConfig();
                 UpdateMsImeMenu();
                 this.timer.Interval = imeInterval;
+                restart = configForm.RestartRequested;
             }
+        }
+        // 「テーマ」の「保存して再起動」。設定画面を閉じてから再起動する
+        if (restart)
+        {
+            MainWindow.RestartApplication();
         }
     }
 

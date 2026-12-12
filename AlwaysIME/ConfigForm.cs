@@ -261,6 +261,9 @@ public class ConfigForm : Form
 
     private Button btnSave, btnApply, btnCancel;
 
+    // 「テーマ」で「保存して再起動」を押して閉じた。呼び出し元が、画面を閉じたあとに再起動する
+    public bool RestartRequested { get; private set; }
+
     public ConfigForm()
     {
         InitializeComponents();
@@ -755,10 +758,9 @@ public class ConfigForm : Form
         Label lblTheme = MakeMsImeLabel("配色:", RX, panelTop + (int)(4 * uiScale), thLblW, (int)(20 * uiScale));
         cmbTheme = MakeMsImeCombo(ThemeLabels, RX + thLblW, panelTop, (int)(180 * uiScale));
         Label themeHint = MakeMsImeLabel(
-            "・トレイメニューへの反映は、再起動後です。\r\n" +
-            "・設定画面の配色は、設定を保存したあと、開き直すと変わります。\r\n" +
-            "※ 変更は「保存して閉じる」または「適用」を押すと保存されます。",
-            RX, panelTop + (int)(44 * uiScale), RW, (int)(72 * uiScale));
+            "・「保存して再起動」を押すと、設定を保存してAlwaysIMEを再起動し、テーマが全体に反映されます。\r\n" +
+            "・「適用」を押すと保存だけ行います。トレイメニューへの反映は次の再起動後、設定画面の配色は開き直すと変わります。",
+            RX, panelTop + (int)(44 * uiScale), RW, (int)(96 * uiScale));
         themeControls = new Control[] { lblTheme, cmbTheme, themeHint };
         this.Controls.AddRange(themeControls);
 
@@ -862,7 +864,17 @@ public class ConfigForm : Form
         btnSave = new Button { Text = "保存して閉じる", Location = new Point(RX, btnY), Size = new Size((int)(120 * uiScale), (int)(28 * uiScale)) };
         btnApply = new Button { Text = "適用", Location = new Point(RX + (int)(124 * uiScale), btnY), Size = new Size((int)(80 * uiScale), (int)(28 * uiScale)) };
         btnCancel = new Button { Text = "キャンセル", Location = new Point(W - SP - (int)(80 * uiScale), btnY), Size = new Size((int)(80 * uiScale), (int)(28 * uiScale)) };
-        btnSave.Click += (s, e) => { if (SaveAll()) { this.DialogResult = DialogResult.OK; this.Close(); } };
+        btnSave.Click += (s, e) =>
+        {
+            // 「テーマ」では、このボタンは「保存して再起動」。保存できたときだけ再起動を依頼する
+            bool restart = categories[selectedCategoryIndex].Type == "theme";
+            if (SaveAll())
+            {
+                RestartRequested = restart;
+                this.DialogResult = DialogResult.OK;
+                this.Close();
+            }
+        };
         btnApply.Click += (s, e) => SaveAll();
         btnCancel.Click += (s, e) => { this.DialogResult = DialogResult.Cancel; this.Close(); };
         this.AcceptButton = btnSave;
@@ -1709,6 +1721,8 @@ public class ConfigForm : Form
         bool isTheme = cat.Type == "theme";
         foreach (Control c in themeControls)
             c.Visible = isTheme;
+        // テーマは再起動しないと全体に反映されないため、ボタンの名前を切り替える
+        btnSave.Text = isTheme ? "保存して再起動" : "保存して閉じる";
 
         foreach (Control c in extControls)
             c.Visible = cat.Type == "extended";
