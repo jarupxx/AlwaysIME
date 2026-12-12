@@ -36,7 +36,7 @@ static class ConfigSchema
     private static readonly (string Key, Rule Rule)[] Rules =
     {
         ("AlwaysIMEMode", OneOf(false, "1", "2", "3", "on", "off")),   // on/off は旧バージョンとの互換
-        ("IsDarkMode", OneOf(false, "on", "off")),
+        ("Theme", OneOf(false, "system", "light", "dark")),             // 配色。system: Windowsのアプリのテーマに合わせる / light: ライト / dark: ダーク
         ("intervalTime", Int(30, 6000)),                                // ミリ秒
         ("AppExitEnd", OneOf(false, "0", "1")),
         ("PassList", Text()),

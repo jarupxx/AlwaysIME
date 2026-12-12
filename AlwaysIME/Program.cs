@@ -963,7 +963,7 @@ class ResidentTest : Form
         {
             ImeModeGlobal = int.Parse(buff, System.Globalization.CultureInfo.InvariantCulture);
         }
-        darkModeEnabled = GetSetting("IsDarkMode").Equals("on", StringComparison.OrdinalIgnoreCase);
+        darkModeEnabled = ResolveDarkMode(GetSetting("Theme"));
         List[PassArray] = SplitList(GetSetting("PassList"));
         List[ImeOffArray] = SplitList(GetSetting("ImeOffList"));
         List[ImeOffTitleArray] = SplitList(GetSetting("ImeOffTitle"));
@@ -1055,6 +1055,40 @@ class ResidentTest : Form
         AppLog.Warn($"設定値が不正です: {key} = \"{raw}\"（{reason}）");
         HandleInvalidConfigValue(key);
         return ConfigStore.Defaults[key];
+    }
+
+    // 配色（テーマ）の設定値から、ダークで表示するかを決める。
+    //  system : Windows のアプリのテーマ（ライト/ダーク）に合わせる
+    //  light  : 常にライト
+    //  dark   : 常にダーク
+    internal static bool ResolveDarkMode(string theme)
+    {
+        switch ((theme ?? "").Trim().ToLowerInvariant())
+        {
+            case "dark":
+                return true;
+            case "system":
+                return IsSystemDarkMode();
+            default:
+                return false;
+        }
+    }
+
+    // Windows の「アプリのモード」がダークか。取得できない場合（古いWindowsなど）はライトとみなす
+    private static bool IsSystemDarkMode()
+    {
+        try
+        {
+            object value = Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "AppsUseLightTheme", null);
+            return value is int appsUseLightTheme && appsUseLightTheme == 0;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("システムのテーマを取得できませんでした。ライトで表示します", ex);
+            return false;
+        }
     }
 
     // GetSetting() で検証済みの値だけを渡すこと
@@ -1701,7 +1735,7 @@ class ResidentTest : Form
                 UpdateMsImeMenu();
                 this.timer.Interval = imeInterval;
                 // メニュー - 終了の位置も再起動後に有効
-                MessageBox.Show("設定を反映しました。\n※ダークモードは再起動後に有効。", "AlwaysIME", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("設定を反映しました。\n※配色（テーマ）は再起動後に有効。", "AlwaysIME", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
         catch (Exception ex)

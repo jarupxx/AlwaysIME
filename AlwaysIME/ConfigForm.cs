@@ -81,6 +81,13 @@ public class ConfigForm : Form
         },
         new ConfigCategory
         {
+            AppSettingKey = "Theme",
+            Label = "テーマ",
+            Desc = "ウィンドウとトレイメニューの配色を選びます。\r\n「システム」を選ぶと、Windowsのアプリのテーマ（ライト/ダーク）に合わせます。",
+            Type = "theme",
+        },
+        new ConfigCategory
+        {
             AppSettingKey = null,
             Label = "自動起動",
             Desc = "Windowsへのログオン時に、AlwaysIMEを自動で起動する方法を選びます。\r\n現在のユーザーだけが対象で、管理者権限は不要です。",
@@ -138,7 +145,6 @@ public class ConfigForm : Form
     private NumericUpDown secondsCtrl;
 
     private CheckBox chkAppExitEnd;
-    private CheckBox chkDarkMode;
     private Label advNote;
 
     // ログ出力の設定（上級者向け設定パネルの下半分）
@@ -188,6 +194,12 @@ public class ConfigForm : Form
     private NumericUpDown numSuspendFew, numSuspendLong;
     private Control[] kanaKeyControls;
 
+    // テーマのパネル。設定値（Theme）と、画面に出す名前。並びは同じ
+    private static readonly string[] ThemeValues = ["system", "light", "dark"];
+    private static readonly string[] ThemeLabels = ["システム", "ライト", "ダーク"];
+    private ComboBox cmbTheme;
+    private Control[] themeControls;
+
     // バックアップパネル
     private static readonly double[] BackupHoursChoices = [1, 6, 12, 24, 48, 72];
     private static readonly int[] BackupKeepChoices = [3, 5, 10, 20, 50];
@@ -217,7 +229,7 @@ public class ConfigForm : Form
     private static readonly Dictionary<string, string> ConfigDescriptions = new Dictionary<string, string>
     {
         { "AlwaysIMEMode", "IMEの制御モードです。\n1: IMEオン（常にオンにする）\n2: IMEオフ\n3: グローバル（直前のIME状態を維持する）" },
-        { "IsDarkMode", "トレイメニューや設定画面をダークモードにします。\non: ダークモード / それ以外: 通常\n※ メニューへの反映は再起動後です。" },
+        { "Theme", "ウィンドウとトレイメニューの配色です。\nsystem: Windowsのアプリのテーマ（ライト/ダーク）に合わせる\nlight: ライト\ndark: ダーク\n※ トレイメニューへの反映は再起動後です。" },
         { "PassList", "IMEを一切操作しないアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: AlwaysIME,notepad" },
         { "ImeOffList", "アプリの切り替えやウィンドウタイトルの変化時に、IMEをオフにするアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: cmd,powershell" },
         { "ImeOffTitle", "ウィンドウタイトルにマッチしたらIMEをオフにする正規表現です。\nカンマ区切りで複数指定でき、全アプリ共通で適用されます。\n例: \\.cs$" },
@@ -363,20 +375,13 @@ public class ConfigForm : Form
             Location = new Point(RX, panelTop),
             Size = new Size(RW, (int)(24 * uiScale)),
         };
-        chkDarkMode = new CheckBox
-        {
-            Text = "トレイメニューをダークモードにする（再起動後に反映）",
-            Location = new Point(RX, panelTop + (int)(28 * uiScale)),
-            Size = new Size(RW, (int)(24 * uiScale)),
-        };
         advNote = new Label
         {
             Text = "※ ここで変更した内容は「保存して閉じる」または「適用」を押すまで反映されません。",
-            Location = new Point(RX, panelTop + (int)(60 * uiScale)),
+            Location = new Point(RX, panelTop + (int)(32 * uiScale)),
             Size = new Size(RW, (int)(40 * uiScale)),
         };
         this.Controls.Add(chkAppExitEnd);
-        this.Controls.Add(chkDarkMode);
         this.Controls.Add(advNote);
 
         // ---- MS-IME入力設定パネル ----
@@ -608,12 +613,12 @@ public class ConfigForm : Form
         this.Controls.AddRange(backupControls);
 
         // ---- 上級者向け設定パネル：ログ出力 ----
-        int lgSep = panelTop + (int)(64 * uiScale);
-        int lgHdr = panelTop + (int)(72 * uiScale);
-        int lgChk = panelTop + (int)(96 * uiScale);
-        int lgRow1 = panelTop + (int)(124 * uiScale);
-        int lgRow2 = panelTop + (int)(152 * uiScale);
-        int lgRow3 = panelTop + (int)(180 * uiScale);
+        int lgSep = panelTop + (int)(36 * uiScale);
+        int lgHdr = panelTop + (int)(44 * uiScale);
+        int lgChk = panelTop + (int)(68 * uiScale);
+        int lgRow1 = panelTop + (int)(96 * uiScale);
+        int lgRow2 = panelTop + (int)(124 * uiScale);
+        int lgRow3 = panelTop + (int)(152 * uiScale);
 
         Label logSeparator = new Label
         {
@@ -645,7 +650,7 @@ public class ConfigForm : Form
         linkLogFolder = new LinkLabel
         {
             Text = "ログフォルダーを表示📂",
-            Location = new Point(RX, panelTop + (int)(212 * uiScale)),
+            Location = new Point(RX, panelTop + (int)(184 * uiScale)),
             AutoSize = true,
             LinkColor = backupLinkColor,
             ActiveLinkColor = backupLinkColor,
@@ -655,7 +660,7 @@ public class ConfigForm : Form
         linkLogFolder.LinkClicked += (s, e) => OpenLogFolder();
 
         // 注記は、ログ出力の設定の下に置く
-        advNote.Location = new Point(RX, panelTop + (int)(240 * uiScale));
+        advNote.Location = new Point(RX, panelTop + (int)(212 * uiScale));
 
         logControls = new Control[]
         {
@@ -744,6 +749,18 @@ public class ConfigForm : Form
             kanaHint,
         };
         this.Controls.AddRange(kanaKeyControls);
+
+        // ---- テーマのパネル ----
+        int thLblW = (int)(48 * uiScale);
+        Label lblTheme = MakeMsImeLabel("配色:", RX, panelTop + (int)(4 * uiScale), thLblW, (int)(20 * uiScale));
+        cmbTheme = MakeMsImeCombo(ThemeLabels, RX + thLblW, panelTop, (int)(180 * uiScale));
+        Label themeHint = MakeMsImeLabel(
+            "・トレイメニューへの反映は、再起動後です。\r\n" +
+            "・設定画面の配色は、設定を保存したあと、開き直すと変わります。\r\n" +
+            "※ 変更は「保存して閉じる」または「適用」を押すと保存されます。",
+            RX, panelTop + (int)(44 * uiScale), RW, (int)(72 * uiScale));
+        themeControls = new Control[] { lblTheme, cmbTheme, themeHint };
+        this.Controls.AddRange(themeControls);
 
         // ---- 自動起動パネル ----
         int hintX = RX + (int)(22 * uiScale);
@@ -1005,7 +1022,6 @@ public class ConfigForm : Form
         LoadLogSettings();
         secondsCtrl.Value = Math.Max(secondsCtrl.Minimum, Math.Min(secondsCtrl.Maximum, ResidentTest.noKeyInputInterval / 1000));
         chkAppExitEnd.Checked = ResidentTest.AppExitEndEnabled;
-        chkDarkMode.Checked = ResidentTest.darkModeEnabled;
 
         // ---- MS-IME入力設定 ----
         // キー割り当て: 設定済みならその値、未設定ならレジストリの現在値
@@ -1064,6 +1080,21 @@ public class ConfigForm : Form
 
         // ---- 一時停止キー ----
         LoadKanaKeySettings();
+
+        // ---- テーマ ----
+        LoadThemeSetting();
+    }
+
+    // 設定ファイルの Theme を読み込む。未設定・不正な値のときは、ひな形の値、それも無ければ「システム」
+    private void LoadThemeSetting()
+    {
+        string value = ConfigurationManager.AppSettings["Theme"];
+        int index = Array.IndexOf(ThemeValues, (value ?? "").Trim().ToLowerInvariant());
+        if (index < 0 && ConfigStore.Defaults.TryGetValue("Theme", out string defTheme))
+        {
+            index = Array.IndexOf(ThemeValues, defTheme);
+        }
+        cmbTheme.SelectedIndex = index < 0 ? 0 : index;
     }
 
     // ============================================================
@@ -1657,7 +1688,6 @@ public class ConfigForm : Form
         secondsCtrl.Visible = isSeconds;
 
         chkAppExitEnd.Visible = isAdvanced;
-        chkDarkMode.Visible = isAdvanced;
         advNote.Visible = isAdvanced;
         foreach (Control c in logControls)
             c.Visible = isAdvanced;
@@ -1675,6 +1705,10 @@ public class ConfigForm : Form
         bool isKanaKey = cat.Type == "kanakey";
         foreach (Control c in kanaKeyControls)
             c.Visible = isKanaKey;
+
+        bool isTheme = cat.Type == "theme";
+        foreach (Control c in themeControls)
+            c.Visible = isTheme;
 
         foreach (Control c in extControls)
             c.Visible = cat.Type == "extended";
@@ -1817,8 +1851,8 @@ public class ConfigForm : Form
         ResidentTest.AppExitEndEnabled = chkAppExitEnd.Checked;
         config.AppSettings.Settings["AppExitEnd"].Value = ResidentTest.AppExitEndEnabled ? "1" : "0";
 
-        ResidentTest.darkModeEnabled = chkDarkMode.Checked;
-        config.AppSettings.Settings["IsDarkMode"].Value = ResidentTest.darkModeEnabled ? "on" : "off";
+        // テーマ
+        SetAppSetting(config, "Theme", ThemeValues[Math.Max(0, cmbTheme.SelectedIndex)]);
 
         // MS-IME入力設定(設定ファイルに項目が無い場合は追加する)
         SetAppSetting(config, "KeyAssignment", chkKeyAssign.Checked ? "1" : "0");
@@ -1869,6 +1903,9 @@ public class ConfigForm : Form
             return false;
         }
         ConfigurationManager.RefreshSection("appSettings");
+
+        // 設定画面の配色は、次に開くときから変わる（拡張設定で変更した Theme も含めて、保存後の値で決める）
+        ResidentTest.darkModeEnabled = ResidentTest.ResolveDarkMode(ConfigurationManager.AppSettings["Theme"]);
 
         // ログの設定を即時反映する
         AppLog.ReloadSettings();
