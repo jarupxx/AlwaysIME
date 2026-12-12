@@ -23,6 +23,8 @@ class MainWindow
     const string ExitSignalEventName = "AlwaysIME_ExitSignal";
     static RegisteredWaitHandle exitSignalRegisteredWait;
     static ResidentTest residentForm;
+    // 再起動を求められた。通常の終了処理を済ませたあとで、新しいプロセスを起動する
+    static volatile bool restartAfterExit;
 
     [STAThread]
     static void Main(string[] args)
@@ -98,6 +100,10 @@ class MainWindow
             exitSignalRegisteredWait?.Unregister(null);
             exitSignalEvent?.Dispose();
             mutex.ReleaseMutex();
+            if (restartAfterExit)
+            {
+                StartNewInstance();
+            }
         }
         else
         {
@@ -279,17 +285,44 @@ class MainWindow
         RestartApplication();
     }
 
-    // 設定画面の「保存して再起動」からも呼ぶ（外部からの再起動シグナルと同じ手順）
+    // 再起動する。外部からの再起動シグナルと、設定画面の「保存して再起動」から呼ばれる（どのスレッドからでも呼べる）。
+    // メニューの「常駐の終了」と同じ終了処理（レジストリ・キー割り当ての復元、トレイアイコンの削除）を通して終了し、
+    // Main がミューテックスを解放したあとで、新しいプロセスを起動する。
     internal static void RestartApplication()
     {
         AppLog.Info("再起動します");
-        // 新しいプロセスを起動する前に、終了時のバックアップを済ませておく
-        BackupService.OnExit();
-        string exePath = Process.GetCurrentProcess().MainModule.FileName;
-        Process.Start(exePath);
+        ResidentTest form = residentForm;
+        if (form == null)
+        {
+            AppLog.Warn("再起動できませんでした（常駐の準備ができていません）");
+            return;
+        }
+        restartAfterExit = true;
+        try
+        {
+            form.BeginInvoke(new Action(form.ExitApplicationNow));
+        }
+        catch (Exception ex)
+        {
+            restartAfterExit = false;
+            AppLog.Warn("再起動を開始できませんでした", ex);
+        }
+    }
 
-        // 現在のプロセスを終了
-        Environment.Exit(0);
+    // 終了処理が済んだあとに、新しいプロセスを起動する
+    static void StartNewInstance()
+    {
+        try
+        {
+            // 新しいプロセスが「すでに起動している」と判断しないよう、ミューテックスのハンドルを閉じてから起動する
+            mutex.Dispose();
+            string exePath = Process.GetCurrentProcess().MainModule.FileName;
+            Process.Start(exePath);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("再起動できませんでした", ex);
+        }
     }
 }
 
