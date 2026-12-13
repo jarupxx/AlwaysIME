@@ -389,7 +389,9 @@ static class ConfigStore
         public readonly List<(string Key, string OldValue, string NewValue, string Reason)> Replaced = new List<(string, string, string, string)>();
         // 修正した内容をファイルへ書き込めなかった
         public bool WriteFailed;
-        public bool Changed => Added.Count > 0 || Replaced.Count > 0;
+        // 旧バージョンの設定（IsDarkMode）を、新しい設定（Theme）へ引き継いだ
+        public bool Migrated;
+        public bool Changed => Added.Count > 0 || Replaced.Count > 0 || Migrated;
     }
 
     // 利用者の設定ファイルを検証して修復する。
@@ -419,6 +421,9 @@ static class ConfigStore
             appSettings = new XElement("appSettings");
             doc.Root.Add(appSettings);
         }
+
+        // 旧バージョンの設定を、新しい設定へ引き継ぐ（不足キーの補完より前に行う）
+        MigrateLegacyDarkMode(appSettings, result);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (XElement add in appSettings.Elements("add").ToList())
@@ -464,6 +469,30 @@ static class ConfigStore
             }
         }
         return result;
+    }
+
+    // 旧バージョンの IsDarkMode（on / off）を、Theme（dark / light）へ引き継ぐ。
+    // Theme が既にあるときは Theme を優先し、IsDarkMode だけを取り除く。
+    // 引き継がないと、補完で Theme が既定値（system）になり、それまでの表示が変わってしまう。
+    private static void MigrateLegacyDarkMode(XElement appSettings, RepairResult result)
+    {
+        XElement legacy = appSettings.Elements("add")
+            .FirstOrDefault(a => (string)a.Attribute("key") == "IsDarkMode");
+        if (legacy == null)
+        {
+            return;
+        }
+        bool hasTheme = appSettings.Elements("add")
+            .Any(a => (string)a.Attribute("key") == "Theme");
+        if (!hasTheme)
+        {
+            string old = (string)legacy.Attribute("value") ?? "";
+            string theme = old.Trim().Equals("on", StringComparison.OrdinalIgnoreCase) ? "dark" : "light";
+            appSettings.Add(new XElement("add", new XAttribute("key", "Theme"), new XAttribute("value", theme)));
+            AppLog.Info($"旧設定 IsDarkMode = \"{old}\" を Theme = \"{theme}\" に引き継ぎました");
+        }
+        legacy.Remove();
+        result.Migrated = true;
     }
 
     // 設定を、ひな形の値に戻す（ひな形にある全キーが対象。ひな形に無いキーはそのまま残す）。

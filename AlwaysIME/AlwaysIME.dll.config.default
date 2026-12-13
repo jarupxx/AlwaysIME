@@ -2,7 +2,7 @@
 <configuration>
   <appSettings>
     <add key="AlwaysIMEMode" value="1" />
-    <add key="IsDarkMode" value="off" />
+    <add key="Theme" value="system" />
     <add key="intervalTime" value="200" />
     <add key="AppExitEnd" value="1" />
     <add key="PassList" value="AlwaysIME,ShellExperienceHost" />

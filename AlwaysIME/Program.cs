@@ -23,6 +23,8 @@ class MainWindow
     const string ExitSignalEventName = "AlwaysIME_ExitSignal";
     static RegisteredWaitHandle exitSignalRegisteredWait;
     static ResidentTest residentForm;
+    // 再起動を求められた。通常の終了処理を済ませたあとで、新しいプロセスを起動する
+    static volatile bool restartAfterExit;
 
     [STAThread]
     static void Main(string[] args)
@@ -98,6 +100,10 @@ class MainWindow
             exitSignalRegisteredWait?.Unregister(null);
             exitSignalEvent?.Dispose();
             mutex.ReleaseMutex();
+            if (restartAfterExit)
+            {
+                StartNewInstance();
+            }
         }
         else
         {
@@ -279,16 +285,44 @@ class MainWindow
         RestartApplication();
     }
 
-    static void RestartApplication()
+    // 再起動する。外部からの再起動シグナルと、設定画面の「保存して再起動」から呼ばれる（どのスレッドからでも呼べる）。
+    // メニューの「常駐の終了」と同じ終了処理（レジストリ・キー割り当ての復元、トレイアイコンの削除）を通して終了し、
+    // Main がミューテックスを解放したあとで、新しいプロセスを起動する。
+    internal static void RestartApplication()
     {
         AppLog.Info("再起動します");
-        // 新しいプロセスを起動する前に、終了時のバックアップを済ませておく
-        BackupService.OnExit();
-        string exePath = Process.GetCurrentProcess().MainModule.FileName;
-        Process.Start(exePath);
+        ResidentTest form = residentForm;
+        if (form == null)
+        {
+            AppLog.Warn("再起動できませんでした（常駐の準備ができていません）");
+            return;
+        }
+        restartAfterExit = true;
+        try
+        {
+            form.BeginInvoke(new Action(form.ExitApplicationNow));
+        }
+        catch (Exception ex)
+        {
+            restartAfterExit = false;
+            AppLog.Warn("再起動を開始できませんでした", ex);
+        }
+    }
 
-        // 現在のプロセスを終了
-        Environment.Exit(0);
+    // 終了処理が済んだあとに、新しいプロセスを起動する
+    static void StartNewInstance()
+    {
+        try
+        {
+            // 新しいプロセスが「すでに起動している」と判断しないよう、ミューテックスのハンドルを閉じてから起動する
+            mutex.Dispose();
+            string exePath = Process.GetCurrentProcess().MainModule.FileName;
+            Process.Start(exePath);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("再起動できませんでした", ex);
+        }
     }
 }
 
@@ -963,7 +997,7 @@ class ResidentTest : Form
         {
             ImeModeGlobal = int.Parse(buff, System.Globalization.CultureInfo.InvariantCulture);
         }
-        darkModeEnabled = GetSetting("IsDarkMode").Equals("on", StringComparison.OrdinalIgnoreCase);
+        darkModeEnabled = ResolveDarkMode(GetSetting("Theme"));
         List[PassArray] = SplitList(GetSetting("PassList"));
         List[ImeOffArray] = SplitList(GetSetting("ImeOffList"));
         List[ImeOffTitleArray] = SplitList(GetSetting("ImeOffTitle"));
@@ -1055,6 +1089,40 @@ class ResidentTest : Form
         AppLog.Warn($"設定値が不正です: {key} = \"{raw}\"（{reason}）");
         HandleInvalidConfigValue(key);
         return ConfigStore.Defaults[key];
+    }
+
+    // 配色（テーマ）の設定値から、ダークで表示するかを決める。
+    //  system : Windows のアプリのテーマ（ライト/ダーク）に合わせる
+    //  light  : 常にライト
+    //  dark   : 常にダーク
+    internal static bool ResolveDarkMode(string theme)
+    {
+        switch ((theme ?? "").Trim().ToLowerInvariant())
+        {
+            case "dark":
+                return true;
+            case "system":
+                return IsSystemDarkMode();
+            default:
+                return false;
+        }
+    }
+
+    // Windows の「アプリのモード」がダークか。取得できない場合（古いWindowsなど）はライトとみなす
+    private static bool IsSystemDarkMode()
+    {
+        try
+        {
+            object value = Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "AppsUseLightTheme", null);
+            return value is int appsUseLightTheme && appsUseLightTheme == 0;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("システムのテーマを取得できませんでした。ライトで表示します", ex);
+            return false;
+        }
     }
 
     // GetSetting() で検証済みの値だけを渡すこと
@@ -1664,6 +1732,7 @@ class ResidentTest : Form
     }
     private void MenuItemShowConfig_Click(object sender, EventArgs e)
     {
+        bool restart = false;
         using (var configForm = new ConfigForm())
         {
             if (configForm.ShowDialog() == DialogResult.OK)
@@ -1673,7 +1742,13 @@ class ResidentTest : Form
                 InitializeAppConfig();
                 UpdateMsImeMenu();
                 this.timer.Interval = imeInterval;
+                restart = configForm.RestartRequested;
             }
+        }
+        // 「テーマ」の「保存して再起動」。設定画面を閉じてから再起動する
+        if (restart)
+        {
+            MainWindow.RestartApplication();
         }
     }
 
@@ -1701,7 +1776,7 @@ class ResidentTest : Form
                 UpdateMsImeMenu();
                 this.timer.Interval = imeInterval;
                 // メニュー - 終了の位置も再起動後に有効
-                MessageBox.Show("設定を反映しました。\n※ダークモードは再起動後に有効。", "AlwaysIME", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("設定を反映しました。\n※配色（テーマ）は再起動後に有効。", "AlwaysIME", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
         catch (Exception ex)
