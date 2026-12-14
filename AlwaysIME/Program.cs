@@ -30,10 +30,32 @@ class MainWindow
 
         if (createdNew)
         {
+            EnsureConfigFile();
             ResidentTest rm = new ResidentTest();
             rm.InitializeAppConfig();
             System.Windows.Forms.Application.Run();
             mutex.ReleaseMutex();
+        }
+    }
+
+    // 設定ファイル（AlwaysIME.exe.config）が無ければ、同梱の AlwaysIME.exe.config.default をコピーして作る。
+    // ConfigurationManager は最初に読んだ内容を保持するので、設定を読む前（ResidentTest を作る前）に呼ぶ。
+    // 書き込めない場所などで失敗しても止めない（読めない設定は組み込みの既定値で動く）
+    static void EnsureConfigFile()
+    {
+        try
+        {
+            string configPath = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile;
+            string defaultPath = configPath + ".default";
+            if (!File.Exists(configPath) && File.Exists(defaultPath))
+            {
+                File.Copy(defaultPath, configPath, false);
+                Trace.WriteLine("設定ファイルを作成しました: " + configPath);
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine("設定ファイルを作成できませんでした: " + ex.Message);
         }
     }
 }
@@ -467,6 +489,20 @@ class ResidentTest : Form
         }
     }
 
+    // キーがあれば値を更新し、無ければ追加する（キーが無いと Settings[key] は null で、.Value で例外になる）
+    private static void SetAppSetting(Configuration config, string key, string value)
+    {
+        KeyValueConfigurationElement element = config.AppSettings.Settings[key];
+        if (element == null)
+        {
+            config.AppSettings.Settings.Add(key, value);
+        }
+        else
+        {
+            element.Value = value;
+        }
+    }
+
     private void Close_Click(object sender, EventArgs e)
     {
         UninstallWinEventHooks();
@@ -627,23 +663,23 @@ class ResidentTest : Form
             Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
             if (selectedOption == "Title")
             {
-                List<string> list = new List<string>(List[ImeOffTitleArray]);
+                List<string> list = List[ImeOffTitleArray] != null ? new List<string>(List[ImeOffTitleArray]) : new List<string>();
                 list.Add(Regex.Escape(title));
                 List[ImeOffTitleArray] = list.ToArray();
                 String buff = string.Join(",", List[ImeOffTitleArray]);
-                config.AppSettings.Settings["ImeOffTitle"].Value = buff;
+                SetAppSetting(config, "ImeOffTitle", buff);
                 config.Save(ConfigurationSaveMode.Modified);
                 ConfigurationManager.RefreshSection("appSettings");
                 Debug.WriteLine("ImeOffTitleに追加：" + buff);
             }
             else if (selectedOption == "App")
             {
-                List<string> list = new List<string>(List[ImeOffArray]);
+                List<string> list = List[ImeOffArray] != null ? new List<string>(List[ImeOffArray]) : new List<string>();
                 list.Add(app);
                 List[ImeOffArray] = list.ToArray();
                 String buff = string.Join(",", List[ImeOffArray]);
                 buff = string.Join(",", List[ImeOffArray]);
-                config.AppSettings.Settings["ImeOffList"].Value = buff;
+                SetAppSetting(config, "ImeOffList", buff);
                 config.Save(ConfigurationSaveMode.Modified);
                 ConfigurationManager.RefreshSection("appSettings");
                 Debug.WriteLine("ImeOffListに追加：" + buff);
@@ -688,7 +724,7 @@ class ResidentTest : Form
     {
         // App.config の更新
         Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-        config.AppSettings.Settings["AlwaysIMEMode"].Value = mode;
+        SetAppSetting(config, "AlwaysIMEMode", mode);
         config.Save(ConfigurationSaveMode.Modified);
         ConfigurationManager.RefreshSection("appSettings");
 
@@ -705,7 +741,7 @@ class ResidentTest : Form
     {
         // App.config の更新
         Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-        config.AppSettings.Settings["intervalTime"].Value = interval.ToString();
+        SetAppSetting(config, "intervalTime", interval.ToString());
         config.Save(ConfigurationSaveMode.Modified);
         ConfigurationManager.RefreshSection("appSettings");
 
