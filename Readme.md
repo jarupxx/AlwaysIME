@@ -10,7 +10,6 @@
 
 ## 概要
 
-
 AlwaysIME は、Windows のタスクトレイに常駐し、アプリに合わせて IME の状態を切り替えるツールです。入力方法を気にせず、日本語をそのまま入力できます。
 
 ## 主な機能
@@ -19,6 +18,20 @@ AlwaysIME は、Windows のタスクトレイに常駐し、アプリに合わ�
 - 一定時間入力がなければ、IME を初期状態に戻す
 - 対応する Microsoft IME のスペース幅・句読点・キー割り当てを設定
 - 自動起動、設定のバックアップと復元
+
+## ダウンロード
+
+最新版（.NET 10版）は、GitHub Releases からダウンロードできます。
+
+[**AlwaysIME 最新版をダウンロード**](https://github.com/jarupxx/AlwaysIME/releases)
+
+現在、開発・更新を継続しているのは .NET 10版です。
+
+### 旧バージョン（.NET Framework 4.8版）
+
+こちらは基本的に開発を終了しており、今後の機能追加や不具合修正は原則として予定していません。
+
+[.NET Framework 4.8版（v0.5.9.1）をダウンロード](https://github.com/jarupxx/AlwaysIME/releases/tag/v0.5.9.1)
 
 ## はじめかた
 
@@ -34,11 +47,11 @@ AlwaysIME は、Windows のタスクトレイに常駐し、アプリに合わ�
 winget install jarupxx.AlwaysIME
 ```
 
-wingetのリポジトリへの登録後に使えます。.NET 10 デスクトップ ランタイムも、あわせてインストールされます。
+winget のリポジトリへの登録後に使えます。.NET 10 デスクトップ ランタイムも、あわせてインストールされます。
 
 ### ZIP
 
-1. ZIP を、ドキュメントやデスクトップなど**書き込み可能な場所**に展開します。`C:\Program Files` は避けてください。
+1. ZIP を、ドキュメントやデスクトップなど**書き込み可能な場所**に展開します。`C:\Program Files\` は避けてください。
 2. `AlwaysIME.exe` を起動します。
 3. タスクトレイのアイコンを右クリックし、「設定を表示」を選びます。
 
@@ -46,7 +59,9 @@ wingetのリポジトリへの登録後に使えます。.NET 10 デスクトッ
 
 ## 設定・詳細説明
 
-設定画面で、IME を切り替えるアプリやタイトル、未入力タイムアウト、自動起動などを設定できます。詳しくは [`Resources/AlwaysIME_説明書.md`](AlwaysIME/Resources/AlwaysIME_説明書.md) をご覧ください。
+設定画面で、IME を切り替えるアプリやタイトル、未入力タイムアウト、自動起動などを設定できます。
+
+詳しくは [`Resources/AlwaysIME_説明書.md`](AlwaysIME/Resources/AlwaysIME_説明書.md) をご覧ください。
 
 ## 動作環境と制限
 
@@ -57,10 +72,16 @@ wingetのリポジトリへの登録後に使えます。.NET 10 デスクトッ
 
 ## ランタイム
 
-.NET デスクトップ ランタイム 10.0（x64）が必要です。wingetでは、自動でインストールされます。インストーラーは、見つからないと警告します。[ダウンロード](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0)
+.NET デスクトップ ランタイム 10.0（x64）が必要です。
+
+winget では、自動でインストールされます。インストーラーは、見つからないと警告します。
+
+[.NET 10 ダウンロード](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0)
 
 ## 更新・ライセンス
 
-更新は、新しいインストーラーを実行するか（`winget upgrade jarupxx.AlwaysIME`）、ZIP 版では新しい ZIP を同じ場所に上書き展開してください。設定ファイルはそのまま残ります。ライセンスは MIT License です（同梱の `LICENSE.txt` を参照）。
+更新は、新しいインストーラーを実行するか（`winget upgrade jarupxx.AlwaysIME`）、ZIP 版では新しい ZIP を同じ場所に上書き展開してください。設定ファイルはそのまま残ります。
+
+ライセンスは MIT License です（同梱の `LICENSE.txt` を参照）。
 
 [最新版を GitHub Releases から入手](https://github.com/jarupxx/AlwaysIME/releases)
