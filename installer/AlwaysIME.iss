@@ -1,6 +1,6 @@
 ﻿; AlwaysIME インストーラー（Inno Setup 6.3 以上。7.x でもコンパイルできる書き方にしてある）
 ; ビルド: installer\build.ps1（dotnet publish のあと、このスクリプトを ISCC でコンパイルします）
-; 個別に実行する場合: ISCC /DMyAppVersion=0.7.1 /DPublishDir=publish AlwaysIME.iss
+; 個別に実行する場合: ISCC /DMyAppVersion=0.8.0 /DPublishDir=publish AlwaysIME.iss
 ;
 ; 方針
 ;  ・既定は、現在のユーザーだけに入れます（管理者権限は不要。%LOCALAPPDATA%\Programs\AlwaysIME）。
@@ -83,15 +83,13 @@ begin
   Result := WasRunningBeforeInstall;
 end;
 
-// .NET 10 デスクトップ ランタイム（x64）が入っているか。見つからなくても、インストールは止めない
-// （wingetでは依存パッケージとして入る。ほかの方法で入れた場合の登録先は、これと異なることがある）
-function IsDesktopRuntime10Installed: Boolean;
+function HasDesktopRuntime10InKey(const RootKey: Integer): Boolean;
 var
   Names: TArrayOfString;
   I: Integer;
 begin
   Result := False;
-  if RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Names) then
+  if RegGetValueNames(RootKey, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Names) then
   begin
     for I := 0 to GetArrayLength(Names) - 1 do
     begin
@@ -102,6 +100,17 @@ begin
       end;
     end;
   end;
+end;
+
+// .NET 10 デスクトップ ランタイム（x64）が入っているか。見つからなくても、インストールは止めない
+// （wingetでは依存パッケージとして入る。ほかの方法で入れた場合の登録先は、これと異なることがある）
+function IsDesktopRuntime10Installed: Boolean;
+begin
+  Result :=
+    HasDesktopRuntime10InKey(HKLM64) or
+    HasDesktopRuntime10InKey(HKLM32) or
+    HasDesktopRuntime10InKey(HKCU64) or
+    HasDesktopRuntime10InKey(HKCU32);
 end;
 
 function InitializeSetup: Boolean;
