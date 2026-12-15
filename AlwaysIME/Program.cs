@@ -82,12 +82,13 @@ class ResidentTest : Form
     static string foregroundprocessName;
     private string foregroundWindowTitle;
     static string RegistrationWindowTitle;
-    static readonly string[][] List = new string[5][];
+    static readonly string[][] List = new string[6][];
     const int PassArray = 0;
     const int ImeOffArray = 1;
     const int ImeOffTitleArray = 2;
     const int OnActivatedAppArray = 3;
     const int BackgroundArray = 4;
+    const int RemoveUpdateTagArray = 5;
     private string RunOnActivatedAppPath;
     private string RunOnActivatedArgv;
     private string RunBackgroundAppPath;
@@ -378,6 +379,7 @@ class ResidentTest : Form
         List[ImeOffTitleArray] = null;
         List[OnActivatedAppArray] = null;
         List[BackgroundArray] = null;
+        List[RemoveUpdateTagArray] = null;
         string buff = ConfigurationManager.AppSettings["AlwaysIMEMode"];
         if (!string.IsNullOrEmpty(buff))
         {
@@ -408,6 +410,11 @@ class ResidentTest : Form
         if (!string.IsNullOrEmpty(buff))
         {
             List[ImeOffTitleArray] = buff.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+        buff = ConfigurationManager.AppSettings["UpdateTag"];
+        if (!string.IsNullOrEmpty(buff))
+        {
+            List[RemoveUpdateTagArray] = buff.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
         }
         buff = ConfigurationManager.AppSettings["intervalTime"];
         if (!string.IsNullOrEmpty(buff))
@@ -790,6 +797,44 @@ class ResidentTest : Form
         }
         return false;
     }
+    // 更新タグ（保存していない印など、編集中にタイトルへ付いたり消えたりする部分）を取り除くと、タイトルが変わるかを調べる
+    private bool CheckRemoveUpdateTagRegex(int param)
+    {
+        string RegexforegroundWindowTitle = foregroundWindowTitle;
+        if (List[param] != null)
+        {
+            if (!string.IsNullOrEmpty(foregroundWindowTitle))
+            {
+                for (int i = 0; i < List[param].Length; i++)
+                {
+                    RegexforegroundWindowTitle = Regex.Replace(RegexforegroundWindowTitle, List[param][i], "").Trim();
+                }
+                if (RegexforegroundWindowTitle != foregroundWindowTitle)
+                {
+                    Debug.WriteLine($"foregroundWindowTitle:{foregroundWindowTitle}");
+                    Debug.WriteLine($"previousWindowTitle--:{previousWindowTitle}");
+                    Debug.WriteLine($"RegexWindowTitle-----:{RegexforegroundWindowTitle}");
+                    Debug.WriteLine($"CheckRemoveUpdateTagRegex:{(previousWindowTitle == RegexforegroundWindowTitle ? "成功" : "失敗")}");
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    // 更新タグをタイトルから取り除く
+    private void RemoveUpdateTagRegex()
+    {
+        if (List[RemoveUpdateTagArray] != null)
+        {
+            if (!string.IsNullOrEmpty(foregroundWindowTitle))
+            {
+                for (int i = 0; i < List[RemoveUpdateTagArray].Length; i++)
+                {
+                    foregroundWindowTitle = Regex.Replace(foregroundWindowTitle, List[RemoveUpdateTagArray][i], "").Trim();
+                }
+            }
+        }
+    }
     private bool CheckforegroundWindowTitleRegex(int param)
     {
         if (List[param] != null)
@@ -1024,6 +1069,11 @@ class ResidentTest : Form
                         if (GetWindowText(foregroundWindowHandle, titleBuilder, titleBuilder.Capacity) > 0)
                         {
                             foregroundWindowTitle = titleBuilder.ToString();
+                            if (CheckRemoveUpdateTagRegex(RemoveUpdateTagArray))
+                            {
+                                RemoveUpdateTagRegex();
+                                Debug.WriteLine("タイトルから更新タグを削除しました。");
+                            }
                             Debug.WriteLine($"タイトル:{foregroundWindowTitle} プロセス名:{foregroundprocessName}");
                         }
                         else
