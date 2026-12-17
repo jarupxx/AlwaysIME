@@ -368,11 +368,19 @@ class ResidentTest : Form
     static IntPtr debugPreviousWindowHandle = IntPtr.Zero;
     static string debugPreviousProcessName;
     static string RegistrationWindowTitle;
-    internal static readonly string[][] List = new string[4][];
+    internal static readonly string[][] List = new string[5][];
     internal const int PassArray = 0;
     internal const int ImeOffArray = 1;
     internal const int ImeOffTitleArray = 2;
     internal const int RemoveUpdateTagArray = 3;
+    internal const int ImeOffClassArray = 4;
+    // フォーカスのあるコントロールのクラス名（ImeOffClass に一覧があるときだけ取得する）と、前面のアプリ名との組が一覧にマッチしているか
+    static string focusClassName = "";
+    static bool focusClassMatchedNow;
+    // IMEの設定を最後に反映したときの、focusClassMatchedNow の値。変わったら設定をやり直す
+    static bool previousFocusClassMatched;
+    // 直前の SetIme～ が、目標どおりの状態にできたとき true
+    static bool lastImeSetOk;
     // 次の5つは既定値を持たない。起動時に InitializeAppConfig() が、検証済みの設定値で必ず設定する
     // （既定値はひな形ファイルだけが持つ）
     private static int imeInterval;
@@ -973,6 +981,7 @@ class ResidentTest : Form
         List[ImeOffArray] = null;
         List[ImeOffTitleArray] = null;
         List[RemoveUpdateTagArray] = null;
+        List[ImeOffClassArray] = null;
         val[ConfigPunctuation] = [0, 0];
         val[ConfigSpaceWidth] = [0, 0];
         keyPath[ConfigPunctuation] = @"Software\Microsoft\IME\15.0\IMEJP\MSIME";
@@ -1001,6 +1010,7 @@ class ResidentTest : Form
         List[PassArray] = SplitList(GetSetting("PassList"));
         List[ImeOffArray] = SplitList(GetSetting("ImeOffList"));
         List[ImeOffTitleArray] = SplitList(GetSetting("ImeOffTitle"));
+        List[ImeOffClassArray] = SplitList(GetSetting("ImeOffClass"));
         List[RemoveUpdateTagArray] = SplitList(GetSetting("UpdateTag"));
         imeInterval = ParseInt(GetSetting("intervalTime"));
         SuspendFewInterval = ParseInt(GetSetting("SuspendFewTime"));
@@ -2386,6 +2396,47 @@ class ResidentTest : Form
         }
         return false;
     }
+    // ImeOffClass の各項目は「アプリ名:クラス名の正規表現」。
+    // 前面のアプリ名（実行ファイル名、拡張子なし。大文字小文字は区別しない）が一致し、
+    // かつフォーカスのあるコントロールのクラス名が正規表現にマッチしたら true。
+    // 区切りは最初の「:」だけ（正規表現の中に「:」があってもよい）
+    private bool CheckFocusClassRegex()
+    {
+        if (List[ImeOffClassArray] == null || focusClassName.Length == 0 || string.IsNullOrEmpty(foregroundprocessName))
+        {
+            return false;
+        }
+        foreach (string entry in List[ImeOffClassArray])
+        {
+            int colon = entry.IndexOf(':');
+            if (colon <= 0 || colon == entry.Length - 1)
+            {
+                continue;   // 形式が正しくない項目は無視する（設定ファイルの検証で警告される）
+            }
+            string app = entry.Substring(0, colon).Trim();
+            if (!foregroundprocessName.Equals(app, StringComparison.CurrentCultureIgnoreCase))
+            {
+                continue;
+            }
+            try
+            {
+                if (Regex.IsMatch(focusClassName, entry.Substring(colon + 1)))
+                {
+                    return true;
+                }
+            }
+            catch (ArgumentException)
+            {
+                // 正規表現が不正な項目は無視する
+            }
+        }
+        return false;
+    }
+    // 「IMEオフ（モード2ではオン）にする」対象か。タイトルのパターン、またはフォーカス先のクラス名で判定する
+    private bool MatchesImeOffRule()
+    {
+        return CheckforegroundWindowTitleRegex(ImeOffTitleArray) || focusClassMatchedNow;
+    }
     private bool CheckRemoveUpdateTagRegex(int param)
     {
         string RegexforegroundWindowTitle = foregroundWindowTitle;
@@ -2436,7 +2487,7 @@ class ResidentTest : Form
                 // メインの判定と同じ基準で復元する（アプリ名とタイトルの両方を見る）。
                 // モード2では一覧が「オンにする例外」なので、オフ/オンを逆にする
                 bool listed = CheckforegroundprocessName(ImeOffArray)
-                    || CheckforegroundWindowTitleRegex(ImeOffTitleArray);
+                    || MatchesImeOffRule();
                 bool wantOff = ListMeansOn ? !listed : listed;
                 if (wantOff)
                 {
@@ -2489,6 +2540,7 @@ class ResidentTest : Form
                 changeIme = false;
             }
         }
+        lastImeSetOk = (imeEnabled == previousimeEnabled);
     }
     private void SetImeOffList()
     {
@@ -2507,6 +2559,7 @@ class ResidentTest : Form
             AppLog.Warn("SetImeOffList：IMEが無効になりません");
             changeIme = false;
         }
+        lastImeSetOk = !imeEnabled;
     }
     private void SetImePreset()
     {
@@ -2523,6 +2576,7 @@ class ResidentTest : Form
             AppLog.Warn("IMEが有効になりません");
             changeIme = false;
         }
+        lastImeSetOk = imeEnabled;
     }
     static object ReadRegistryValue(RegistryHive hive, string keyPath, string valueName, RegistryValueKind valueType)
     {
@@ -2601,6 +2655,19 @@ class ResidentTest : Form
         }
 
         imwd = ImmGetDefaultIMEWnd(gti.hwndFocus);
+
+        // フォーカス先のクラス名で判定する設定（ImeOffClass）があるときだけ、クラス名を取得する
+        if (List[ImeOffClassArray] != null && List[ImeOffClassArray].Length > 0)
+        {
+            var classBuilder = new StringBuilder(256);
+            focusClassName = gti.hwndFocus != IntPtr.Zero && GetClassName(gti.hwndFocus, classBuilder, classBuilder.Capacity) > 0
+                ? classBuilder.ToString()
+                : "";
+        }
+        else
+        {
+            focusClassName = "";
+        }
 
         // IMEの有効/無効の状態を確認
         int prevImeConvMode = imeConvMode;
@@ -2695,10 +2762,43 @@ class ResidentTest : Form
             return;
         }
 
+        // 前面のアプリ名が決まったので、フォーカス先のクラス名の判定（ImeOffClass）を行う
+        focusClassMatchedNow = CheckFocusClassRegex();
+
         if (CheckforegroundprocessName(PassArray))
         {
             Debug.WriteLine($"{foregroundprocessName} はPassListに含まれています");
             SetIcon(ICON_GRAY);
+            // ImeOffClass は PassList より優先する。ただし、反映するのは「一致するクラスに入ったとき」だけ。
+            // 出たときは、PassList の「IMEを操作しない」を守って、何もしない
+            if (focusClassMatchedNow)
+            {
+                if (!previousFocusClassMatched || imeContextLost)
+                {
+                    lastImeSetOk = false;
+                    if (ImeModeGlobal == IMEMODE_OFF)
+                    {
+                        SetImePreset();
+                    }
+                    else
+                    {
+                        SetImeOffList();
+                    }
+                    changeIme = false;   // PassList のアプリでは、直前のIMEの状態（previousimeEnabled）を更新しない
+                    if (lastImeSetOk)
+                    {
+                        previousFocusClassMatched = true;
+                    }
+                    else
+                    {
+                        windowCheckPending = true;   // 設定に失敗した場合は、やり直す
+                    }
+                }
+            }
+            else
+            {
+                previousFocusClassMatched = false;
+            }
             return;
         }
         if (string.IsNullOrEmpty(foregroundWindowTitle))
@@ -2708,15 +2808,16 @@ class ResidentTest : Form
             SetIcon(ICON_GREEN);
             return;
         }
-        if (foregroundWindowTitle != previousWindowTitle || imeContextLost)
+        if (foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched)
         {
+            lastImeSetOk = false;
             if (ImeModeGlobal == IMEMODE_GLOBAL)
             {
                 if (CheckforegroundprocessName(ImeOffArray))
                 {
                     SetImeOffList();
                 }
-                else if (CheckforegroundWindowTitleRegex(ImeOffTitleArray))
+                else if (MatchesImeOffRule())
                 {
                     SetImeOffList();
                 }
@@ -2731,7 +2832,7 @@ class ResidentTest : Form
                 {
                     SetImeOffList();
                 }
-                else if (CheckforegroundWindowTitleRegex(ImeOffTitleArray))
+                else if (MatchesImeOffRule())
                 {
                     SetImeOffList();
                 }
@@ -2746,7 +2847,7 @@ class ResidentTest : Form
                 {
                     SetImePreset();
                 }
-                else if (CheckforegroundWindowTitleRegex(ImeOffTitleArray))
+                else if (MatchesImeOffRule())
                 {
                     SetImePreset();
                 }
@@ -2761,6 +2862,11 @@ class ResidentTest : Form
             {
                 RegistrationWindowTitle = foregroundWindowTitle;
                 RegistrationprocessName = foregroundprocessName;
+            }
+            // 設定を反映できたときだけ、「クラス名の一致」を済みにする（できなかったときは、やり直す）
+            if (lastImeSetOk)
+            {
+                previousFocusClassMatched = focusClassMatchedNow;
             }
         }
         if (imeEnabled)
@@ -2793,7 +2899,7 @@ class ResidentTest : Form
             previousWindowTitle = foregroundWindowTitle;
             previousimeEnabled = imeEnabled;
         }
-        windowCheckPending = foregroundWindowTitle != previousWindowTitle || imeContextLost;   // 設定に失敗した場合は、やり直す
+        windowCheckPending = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched;   // 設定に失敗した場合は、やり直す
         SetIcon(ICON_GREEN);
     }
 }

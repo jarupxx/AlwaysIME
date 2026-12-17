@@ -14,6 +14,7 @@ static class ConfigSchema
         OneOf,       // Allowed のいずれか（大文字小文字は区別しない）
         IntPair,     // "a,b"（各値は 0～Max）
         RegexList,   // カンマ区切りの正規表現（各項目が正規表現として正しいこと。空欄可）
+        AppRegexList, // カンマ区切りの「アプリ名:正規表現」（アプリ名が空でなく、正規表現が正しいこと。空欄可）
     }
 
     private sealed class Rule
@@ -30,6 +31,7 @@ static class ConfigSchema
     private static Rule Float(double min, double max, bool allowEmpty = false) => new Rule { Kind = Kind.Float, Min = min, Max = max, AllowEmpty = allowEmpty };
     private static Rule OneOf(bool allowEmpty, params string[] allowed) => new Rule { Kind = Kind.OneOf, Allowed = allowed, AllowEmpty = allowEmpty };
     private static Rule RegexList() => new Rule { Kind = Kind.RegexList, AllowEmpty = true };
+    private static Rule AppRegexList() => new Rule { Kind = Kind.AppRegexList, AllowEmpty = true };
     private static Rule IntPair(int max) => new Rule { Kind = Kind.IntPair, Max = max, AllowEmpty = true };
 
     // 設定ファイルの全キー（表示・補完・書き戻しの順序もこの並び）
@@ -42,6 +44,7 @@ static class ConfigSchema
         ("PassList", Text()),
         ("ImeOffList", Text()),
         ("ImeOffTitle", RegexList()),
+        ("ImeOffClass", AppRegexList()),                                // 「アプリ名:クラス名の正規表現」。そのアプリで、フォーカスのあるコントロールのクラス名にマッチしたらIMEをオフにする
         ("UpdateTag", RegexList()),
         ("NoKeyInputTime", Float(0.1, 1440)),                           // 分。(int)(分*60*1000)が桁あふれしない範囲
         ("SuspendFewTime", Int(1, 1440)),                               // 分
@@ -149,6 +152,27 @@ static class ConfigSchema
                 // アプリと同じ分割（カンマ区切り、空の項目は無視）で、各項目を正規表現として検証する
                 foreach (string pattern in value.Split(',', StringSplitOptions.RemoveEmptyEntries))
                 {
+                    try
+                    {
+                        _ = new Regex(pattern);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        return $"正規表現として不正です: {pattern}（{ex.Message}）";
+                    }
+                }
+                return null;
+
+            case Kind.AppRegexList:
+                // 各項目は「アプリ名:クラス名の正規表現」。区切りは最初の「:」だけ
+                foreach (string entry in value.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int colon = entry.IndexOf(':');
+                    if (colon <= 0 || entry.Substring(0, colon).Trim().Length == 0 || colon == entry.Length - 1)
+                    {
+                        return $"「アプリ名:正規表現」の形式ではありません: {entry}";
+                    }
+                    string pattern = entry.Substring(colon + 1);
                     try
                     {
                         _ = new Regex(pattern);

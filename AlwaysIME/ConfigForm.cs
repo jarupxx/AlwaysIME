@@ -52,6 +52,14 @@ public class ConfigForm : Form
         },
         new ConfigCategory
         {
+            AppSettingKey = "ImeOffClass",
+            Label = "IME-" + ResidentTest.ListStateTag + "にする入力欄",
+            Desc = "特定の入力欄にフォーカスが移ったとき、IMEを" + ResidentTest.ListStateText + "にする設定です。" + ModeNote + "\r\n「アプリ名:クラス名の正規表現」を1行に1件ずつ入力してください。\r\nアプリ名は実行ファイル名（拡張子なし）、クラス名は入力欄の種類を識別する情報です。\r\n例: EXCEL:^EXCEL<$（Excelの数式バー）",
+            Type = "list",
+            ListIndex = ResidentTest.ImeOffClassArray,
+        },
+        new ConfigCategory
+        {
             AppSettingKey = "UpdateTag",
             Label = "タイトル除外タグ",
             Desc = "ウィンドウタイトルの変化を判定する際に、無視する部分を表す正規表現です。\r\nマッチした部分を除去してから変化を判定します。\r\n例: \\(更新\\)",
@@ -233,6 +241,7 @@ public class ConfigForm : Form
         { "PassList", "IMEを一切操作しないアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: AlwaysIME,notepad" },
         { "ImeOffList", "アプリの切り替えやウィンドウタイトルの変化時に、IMEをオフにするアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: cmd,powershell" },
         { "ImeOffTitle", "ウィンドウタイトルにマッチしたらIMEをオフにする正規表現です。\nカンマ区切りで複数指定でき、全アプリ共通で適用されます。\n例: \\.cs$" },
+        { "ImeOffClass", "特定の入力欄にフォーカスが移ったとき、IMEを自動的にオフにするIMEをオフにする設定です。\n「アプリ名:クラス名の正規表現」をカンマ区切りで複数指定できます。\nアプリ名は実行ファイル名（拡張子なし）、クラス名は入力欄の種類を識別する情報です。\n例: EXCEL:^EXCEL<$（Excelの数式バー）" },
         { "UpdateTag", "ウィンドウタイトルの変化を判定するときに無視する部分の正規表現です。\nマッチした部分を除去してから変化を判定します。カンマ区切りで複数指定できます。\n例: \\(更新\\)" },
         { "intervalTime", "IMEの状態を監視する間隔です（ミリ秒）。\n小さいほど反応が早くなりますが、負荷が増えます。\n例: 200" },
         { "SuspendFewTime", "トレイメニュー「一時停止」で、機能を停止する時間です（分）。\nKanaKeySuspend が 1 のときは、一時停止キー（SuspendKey で選んだキー）でも、この時間だけ停止します。" },
@@ -1536,7 +1545,7 @@ public class ConfigForm : Form
         string description = ConfigDescriptions.TryGetValue(key, out string d)
             ? d
             : "この項目の説明はありません。";
-        if (key == "ImeOffList" || key == "ImeOffTitle")
+        if (key == "ImeOffList" || key == "ImeOffTitle" || key == "ImeOffClass")
         {
             // モード2では一覧のものが「IMEオン」になるため、説明の「オフ」を現在のモードに合わせる
             description = description.Replace("オフにする", ResidentTest.ListStateText + "にする");

@@ -8,6 +8,7 @@
     <add key="PassList" value="AlwaysIME,ShellExperienceHost" />
     <add key="ImeOffList" value="cmd,powershell,pwsh,WindowsTerminal" />
     <add key="ImeOffTitle" value="" />
+    <add key="ImeOffClass" value="" />
     <add key="UpdateTag" value="\(?更新\)?" />
     <add key="NoKeyInputTime" value="3" />
     <add key="SuspendFewTime" value="5" />
