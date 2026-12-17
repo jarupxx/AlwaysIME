@@ -1011,9 +1011,6 @@ class ResidentTest : Form
         List[ImeOffArray] = SplitList(GetSetting("ImeOffList"));
         List[ImeOffTitleArray] = SplitList(GetSetting("ImeOffTitle"));
         List[ImeOffClassArray] = SplitList(GetSetting("ImeOffClass"));
-        {
-            AppLog.Info($"[診断] ImeOffClass: {List[ImeOffClassArray]?.Length ?? 0}件を読み込みました（値: {GetSetting("ImeOffClass")}）");
-        }
         List[RemoveUpdateTagArray] = SplitList(GetSetting("UpdateTag"));
         imeInterval = ParseInt(GetSetting("intervalTime"));
         SuspendFewInterval = ParseInt(GetSetting("SuspendFewTime"));
@@ -2772,6 +2769,36 @@ class ResidentTest : Form
         {
             Debug.WriteLine($"{foregroundprocessName} はPassListに含まれています");
             SetIcon(ICON_GRAY);
+            // ImeOffClass は PassList より優先する。ただし、反映するのは「一致するクラスに入ったとき」だけ。
+            // 出たときは、PassList の「IMEを操作しない」を守って、何もしない
+            if (focusClassMatchedNow)
+            {
+                if (!previousFocusClassMatched || imeContextLost)
+                {
+                    lastImeSetOk = false;
+                    if (ImeModeGlobal == IMEMODE_OFF)
+                    {
+                        SetImePreset();
+                    }
+                    else
+                    {
+                        SetImeOffList();
+                    }
+                    changeIme = false;   // PassList のアプリでは、直前のIMEの状態（previousimeEnabled）を更新しない
+                    if (lastImeSetOk)
+                    {
+                        previousFocusClassMatched = true;
+                    }
+                    else
+                    {
+                        windowCheckPending = true;   // 設定に失敗した場合は、やり直す
+                    }
+                }
+            }
+            else
+            {
+                previousFocusClassMatched = false;
+            }
             return;
         }
         if (string.IsNullOrEmpty(foregroundWindowTitle))
