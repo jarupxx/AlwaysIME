@@ -1,6 +1,7 @@
 ﻿; AlwaysIME インストーラー（Inno Setup 6.3 以上。7.x でもコンパイルできる書き方にしてある）
 ; ビルド: installer\build.ps1（dotnet publish のあと、このスクリプトを ISCC でコンパイルします）
-; 個別に実行する場合: ISCC /DMyAppVersion=0.8.0 /DPublishDir=publish AlwaysIME.iss
+; 個別に実行する場合: ISCC /DMyAppVersion=0.8.1 /DPublishDir=publish AlwaysIME.iss
+; ランタイム同梱版は /DSelfContained を付ける（PublishDir は自己完結型の出力で、build.ps1 が作る runtime-files.txt が必要）
 ;
 ; 方針
 ;  ・既定は、現在のユーザーだけに入れます（管理者権限は不要。%LOCALAPPDATA%\Programs\AlwaysIME）。
@@ -42,7 +43,11 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 OutputDir=Output
+#ifdef SelfContained
+OutputBaseFilename=AlwaysIME-{#MyAppVersion}-x64-selfcontained-setup
+#else
 OutputBaseFilename=AlwaysIME-{#MyAppVersion}-x64-setup
+#endif
 SetupMutex=AlwaysIME_Setup
 ; 起動中のアプリは、PrepareToInstall で --exit を使って終了させます（Restart Manager による強制終了はしません）
 CloseApplications=no
@@ -83,6 +88,7 @@ begin
   Result := WasRunningBeforeInstall;
 end;
 
+#ifndef SelfContained
 function HasDesktopRuntime10InKey(const RootKey: Integer): Boolean;
 var
   Names: TArrayOfString;
@@ -131,6 +137,36 @@ begin
   end;
 end;
 
+#endif
+
+// 以前に入れた同梱版のランタイムを削除する（一覧にあるファイルだけを消す）
+procedure RemoveOldRuntimeFiles;
+var
+  ListFile, Name, Dir: String;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  ListFile := ExpandConstant('{app}\runtime-files.txt');
+  if not LoadStringsFromFile(ListFile, Names) then
+    Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+  begin
+    Name := Trim(Names[I]);
+    // 先頭のBOMを取り除く
+    if (Length(Name) > 0) and (Ord(Name[1]) = $FEFF) then
+      Delete(Name, 1, 1);
+    // インストール先の外を指す行は無視する
+    if (Name <> '') and (Pos('..', Name) = 0) and (Pos(':', Name) = 0) and (Name[1] <> '\') then
+    begin
+      DeleteFile(ExpandConstant('{app}\') + Name);
+      Dir := ExtractFileDir(Name);
+      if Dir <> '' then
+        RemoveDir(ExpandConstant('{app}\') + Dir);  // 空の場合だけ消える
+    end;
+  end;
+  DeleteFile(ListFile);
+end;
+
 // ファイルをコピーする前に、起動中のAlwaysIMEを正常に終了させる
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
@@ -153,4 +189,6 @@ begin
       Result := 'AlwaysIMEを終了できませんでした。トレイアイコンの「常駐の終了」で終了してから、もう一度実行してください。';
     end;
   end;
+  if Result = '' then
+    RemoveOldRuntimeFiles;
 end;

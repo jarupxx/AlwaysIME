@@ -30,6 +30,10 @@ jobs:
         shell: pwsh
         run: ./installer/build.ps1 -Iscc "${{ steps.inno.outputs.iscc }}"
 
+      - name: Build installer (self-contained)
+        shell: pwsh
+        run: ./installer/build.ps1 -Iscc "${{ steps.inno.outputs.iscc }}" -SelfContained
+
       - uses: actions/upload-artifact@v4
         with:
           name: AlwaysIME-setup
