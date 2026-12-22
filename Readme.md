@@ -1,4 +1,7 @@
 # AlwaysIME
+
+[English](README.en.md) | [日本語](README.md)
+
 <div align="center">
   <img
     src="https://github.com/user-attachments/assets/2bab68cb-b733-40d7-9427-7ff4a00c2890"
