@@ -579,7 +579,7 @@ class ResidentTest : Form
     private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
     private const int OBJID_WINDOW = 0;
     private const int CHILDID_SELF = 0;
-    private const int WinEventMinGapMs = 10;     // 通知への反応は待たずに行う。ただし直前の処理からこの時間以内に届いた通知は、この時間が過ぎてから1回にまとめる
+    private const int WinEventMinGapMs = 16;     // 通知への反応は待たずに行う。ただし直前の処理からこの時間以内に届いた通知は、この時間が過ぎてから1回にまとめる
     private const uint EVENT_OBJECT_FOCUS = 0x8005;   // フォーカスの移動（入力欄をクリックしたとき、など）
     private const uint GA_ROOT = 2;
     private const int WinEventRetryMs = 30;           // 反映できなかったときの再試行の間隔（最初の WinEventFastRetries 回）。切替直後のIMEの準備を短い間隔で待つ
