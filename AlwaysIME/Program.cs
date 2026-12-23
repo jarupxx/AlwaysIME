@@ -613,6 +613,12 @@ class ResidentTest : Form
     // 切替の通知は早く届くので、アプリがIMEの設定を終える前の一時的な状態へ反映してしまうことがある（ClassiNy など）。
     // 入力欄をクリックするとIMEのコンテキストが作り直され、閉じた状態に戻る。そのときに反映し直すために使う
     private static bool imeContextLost;
+    // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
+    // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
+    private const int ReapplyGraceMs = 500;
+    private static IntPtr reapplyWindow;
+    private static long reapplyUntil;
+    private static bool reapplyWantOn;
 
     // UIスレッドで呼ぶ。失敗してもポーリングだけで動き続ける
     private void InstallWinEventHooks()
@@ -2808,7 +2814,15 @@ class ResidentTest : Form
             SetIcon(ICON_GREEN);
             return;
         }
-        if (foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched)
+        bool overwritten = foregroundWindowHandle == reapplyWindow
+            && Environment.TickCount64 < reapplyUntil
+            && imeEnabled != reapplyWantOn;
+        if (overwritten)
+        {
+            previousimeEnabled = reapplyWantOn;   // グローバルモードで、戻された状態を引き継がないようにする
+            Debug.WriteLine("切替直後にIMEの状態が変わったため、設定し直します");
+        }
+        if (foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten)
         {
             lastImeSetOk = false;
             if (ImeModeGlobal == IMEMODE_GLOBAL)
@@ -2867,6 +2881,12 @@ class ResidentTest : Form
             if (lastImeSetOk)
             {
                 previousFocusClassMatched = focusClassMatchedNow;
+                reapplyWantOn = imeEnabled;
+                if (!overwritten)   // 設定し直しでは期間を延ばさない
+                {
+                    reapplyWindow = foregroundWindowHandle;
+                    reapplyUntil = Environment.TickCount64 + ReapplyGraceMs;
+                }
             }
         }
         if (imeEnabled)
