@@ -82,6 +82,13 @@ public class ConfigForm : Form
         },
         new ConfigCategory
         {
+            AppSettingKey = "ImeControlMethod",
+            Label = "IME制御方式",
+            Desc = "IMEをオン/オフする方法を選びます。\r\n通常は「SendMessage」のままで使えます。\r\n切り替わらないアプリがある場合は「仮想キー」を試してください。",
+            Type = "imecontrol",
+        },
+        new ConfigCategory
+        {
             AppSettingKey = "KanaKeySuspend",
             Label = "一時停止キー",
             Desc = "選んだキー（カタカナ・ひらがな・ローマ字 / 変換 / 無変換 / Pause）を押すと、IMEの自動制御を一時停止します。\r\nもう一度押すか、設定した時間が過ぎると再開します。\r\nトレイメニューの「一時停止」「しばらく停止」と同じ停止状態です。",
@@ -206,6 +213,12 @@ public class ConfigForm : Form
     private static readonly string[] ThemeValues = ["system", "light", "dark"];
     private static readonly string[] ThemeLabels = ["システム", "ライト", "ダーク"];
     private ComboBox cmbTheme;
+
+    // IME制御方式のパネル。設定値（ImeControlMethod）と、画面に出す名前。並びは同じ
+    private static readonly string[] ImeControlValues = ["message", "key"];
+    private static readonly string[] ImeControlLabels = ["SendMessage", "仮想キー"];
+    private ComboBox cmbImeControl;
+    private Control[] imeControlControls;
     private Control[] themeControls;
 
     // バックアップパネル
@@ -237,6 +250,7 @@ public class ConfigForm : Form
     private static readonly Dictionary<string, string> ConfigDescriptions = new Dictionary<string, string>
     {
         { "AlwaysIMEMode", "IMEの制御モードです。\n1: IMEオン（常にオンにする）\n2: IMEオフ\n3: グローバル（直前のIME状態を維持する）" },
+        { "ImeControlMethod", "IMEをオン/オフする方法です。\nmessage: SendMessageでIMEに指示する\nkey: 仮想キー（VK_IME_ON / VK_IME_OFF）を送る\n※ key でも、直前に操作がないときは SendMessage を使います。" },
         { "Theme", "ウィンドウとトレイメニューの配色です。\nsystem: Windowsのアプリのテーマ（ライト/ダーク）に合わせる\nlight: ライト\ndark: ダーク\n※ トレイメニューへの反映は再起動後です。" },
         { "PassList", "IMEを一切操作しないアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: AlwaysIME,notepad" },
         { "ImeOffList", "アプリの切り替えやウィンドウタイトルの変化時に、IMEをオフにするアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: cmd,powershell" },
@@ -773,6 +787,20 @@ public class ConfigForm : Form
         themeControls = new Control[] { lblTheme, cmbTheme, themeHint };
         this.Controls.AddRange(themeControls);
 
+        // ---- IME制御方式のパネル ----
+        int icLblW = (int)(48 * uiScale);
+        Label lblImeControl = MakeMsImeLabel("方式:", RX, panelTop + (int)(4 * uiScale), icLblW, (int)(20 * uiScale));
+        cmbImeControl = MakeMsImeCombo(ImeControlLabels, RX + icLblW, panelTop, (int)(180 * uiScale));
+        Label imeControlHint = MakeMsImeLabel(
+            "・SendMessage: IMEのウィンドウへ直接指示します。\r\n" +
+            "・仮想キー: IMEオン / IMEオフのキーを押したのと同じ操作をします。\r\n" +
+            "　キーボードやマウスの操作直後以外は、スリープを妨げないようにSendMessageを使います。\r\n" +
+            "・IMEの種類によっては、仮想キーに対応していない場合があります。\r\n" +
+            "※ 変更は「保存して閉じる」または「適用」を押すと反映されます。",
+            RX, panelTop + (int)(44 * uiScale), RW, (int)(112 * uiScale));
+        imeControlControls = new Control[] { lblImeControl, cmbImeControl, imeControlHint };
+        this.Controls.AddRange(imeControlControls);
+
         // ---- 自動起動パネル ----
         int hintX = RX + (int)(22 * uiScale);
         int hintW = RW - (int)(22 * uiScale);
@@ -1104,6 +1132,14 @@ public class ConfigForm : Form
 
         // ---- テーマ ----
         LoadThemeSetting();
+        LoadImeControlSetting();
+    }
+
+    private void LoadImeControlSetting()
+    {
+        string value = ConfigurationManager.AppSettings["ImeControlMethod"];
+        int index = Array.IndexOf(ImeControlValues, (value ?? "").Trim().ToLowerInvariant());
+        cmbImeControl.SelectedIndex = index < 0 ? 0 : index;
     }
 
     // 設定ファイルの Theme を読み込む。未設定・不正な値のときは、ひな形の値、それも無ければ「システム」
@@ -1730,6 +1766,8 @@ public class ConfigForm : Form
         bool isTheme = cat.Type == "theme";
         foreach (Control c in themeControls)
             c.Visible = isTheme;
+        foreach (Control c in imeControlControls)
+            c.Visible = cat.Type == "imecontrol";
         // テーマは再起動しないと全体に反映されないため、ボタンの名前を切り替える
         btnSave.Text = isTheme ? "保存して再起動" : "保存して閉じる";
 
@@ -1876,6 +1914,9 @@ public class ConfigForm : Form
 
         // テーマ
         SetAppSetting(config, "Theme", ThemeValues[Math.Max(0, cmbTheme.SelectedIndex)]);
+
+        // IME制御方式
+        SetAppSetting(config, "ImeControlMethod", ImeControlValues[Math.Max(0, cmbImeControl.SelectedIndex)]);
 
         // MS-IME入力設定(設定ファイルに項目が無い場合は追加する)
         SetAppSetting(config, "KeyAssignment", chkKeyAssign.Checked ? "1" : "0");

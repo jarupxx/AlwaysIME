@@ -40,6 +40,7 @@ static class ConfigSchema
         ("AlwaysIMEMode", OneOf(false, "1", "2", "3", "on", "off")),   // on/off は旧バージョンとの互換
         ("Theme", OneOf(false, "system", "light", "dark")),             // 配色。system: Windowsのアプリのテーマに合わせる / light: ライト / dark: ダーク
         ("intervalTime", Int(30, 6000)),                                // ミリ秒
+        ("ImeControlMethod", OneOf(false, "message", "key")),          // IMEのオン/オフの操作方法。message: SendMessage / key: 仮想キー
         ("AppExitEnd", OneOf(false, "0", "1")),
         ("PassList", Text()),
         ("ImeOffList", Text()),
