@@ -471,115 +471,6 @@ class ResidentTest : Form
         return unchecked((int)result.ToInt64());
     }
 
-    // IMEのオン/オフの操作方法（ImeControlMethod）。false: SendMessage / true: 仮想キー（VK_IME_ON / VK_IME_OFF）
-    static bool useImeKey;
-    const ushort VK_IME_ON = 0x16;
-    const ushort VK_IME_OFF = 0x1A;
-    const uint INPUT_KEYBOARD = 1;
-    const uint KEYEVENTF_KEYUP = 0x0002;
-    // 仮想キーは、ユーザーの操作からこの時間（ミリ秒）内にだけ送る。
-    // キーの送信はWindowsの無操作時間をリセットするため、放置中に送るとスリープや画面オフ、
-    // 未入力タイムアウトを妨げる。時間外は SendMessage で操作する
-    const uint ImeKeyUserInputWindowMs = 2000;
-    // 仮想キーを送ってから、IMEの状態に反映されるのを待つ回数と間隔
-    const int ImeKeyWaitCount = 10;
-    const int ImeKeyWaitMs = 10;
-    static uint lastUserInputTick;   // ユーザーが最後に操作した時刻
-    static uint ownInputTick;        // このアプリのキー送信で更新された入力時刻（ユーザーの操作と区別する）
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct MOUSEINPUT
-    {
-        public int dx;
-        public int dy;
-        public uint mouseData;
-        public uint dwFlags;
-        public uint time;
-        public IntPtr dwExtraInfo;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct KEYBDINPUT
-    {
-        public ushort wVk;
-        public ushort wScan;
-        public uint dwFlags;
-        public uint time;
-        public IntPtr dwExtraInfo;
-    }
-
-    // INPUT の共用体。大きさを合わせるため、使わない MOUSEINPUT も定義する
-    [StructLayout(LayoutKind.Explicit)]
-    struct INPUTUNION
-    {
-        [FieldOffset(0)] public MOUSEINPUT mi;
-        [FieldOffset(0)] public KEYBDINPUT ki;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct INPUT
-    {
-        public uint type;
-        public INPUTUNION u;
-    }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
-
-    // IMEのオン/オフを指示する。結果は、呼び出し側が IMC_GETOPENSTATUS で読み直して確認する
-    static void RequestImeOpen(IntPtr wnd, bool wantOn)
-    {
-        if (useImeKey && IsRecentUserInput() && SendImeKey(wantOn ? VK_IME_ON : VK_IME_OFF))
-        {
-            // キー入力は非同期に処理されるため、状態が変わるまで少し待つ
-            for (int i = 0; i < ImeKeyWaitCount; i++)
-            {
-                Thread.Sleep(ImeKeyWaitMs);
-                bool isOn = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
-                if (isOn == wantOn || ImeSendFailed)
-                {
-                    break;
-                }
-            }
-            ownInputTick = GetLastInputTick();
-            return;
-        }
-        SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, wantOn ? (IntPtr)1 : IntPtr.Zero);
-    }
-
-    static uint GetLastInputTick()
-    {
-        var info = new LASTINPUTINFO();
-        info.cbSize = (uint)Marshal.SizeOf(info);
-        return GetLastInputInfo(ref info) ? info.dwTime : 0;
-    }
-
-    static bool IsRecentUserInput()
-    {
-        uint tick = GetLastInputTick();
-        if (tick != ownInputTick)
-        {
-            lastUserInputTick = tick;
-        }
-        return unchecked((uint)Environment.TickCount - lastUserInputTick) < ImeKeyUserInputWindowMs;
-    }
-
-    // キーを押して離す。送れなければ false
-    static bool SendImeKey(ushort vk)
-    {
-        var inputs = new INPUT[2];
-        inputs[0].type = INPUT_KEYBOARD;
-        inputs[0].u.ki.wVk = vk;
-        inputs[1] = inputs[0];
-        inputs[1].u.ki.dwFlags = KEYEVENTF_KEYUP;
-        if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length)
-        {
-            return true;
-        }
-        AppLog.Warn($"IMEの仮想キーを送信できませんでした（エラー {Marshal.GetLastWin32Error()}）");
-        return false;
-    }
-
     [DllImport("imm32.dll")]
     static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hWnd);
 
@@ -1128,7 +1019,6 @@ class ResidentTest : Form
         List[ImeOffClassArray] = SplitList(GetSetting("ImeOffClass"));
         List[RemoveUpdateTagArray] = SplitList(GetSetting("UpdateTag"));
         imeInterval = ParseInt(GetSetting("intervalTime"));
-        useImeKey = string.Equals(GetSetting("ImeControlMethod"), "key", StringComparison.OrdinalIgnoreCase);
         SuspendFewInterval = ParseInt(GetSetting("SuspendFewTime"));
         SuspendInterval = ParseInt(GetSetting("SuspendTime"));
         KanaKeyMode = ParseInt(GetSetting("KanaKeySuspend"));
@@ -2244,7 +2134,7 @@ class ResidentTest : Form
     private static bool TrySetImeOpen(IntPtr wnd, bool wantOn, out bool isOn)
     {
         ImeSendFailed = false;
-        RequestImeOpen(wnd, wantOn);
+        SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, wantOn ? (IntPtr)1 : IntPtr.Zero);
         isOn = SendMessage(wnd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0;
         return !ImeSendFailed && isOn == wantOn;
     }
@@ -2626,7 +2516,7 @@ class ResidentTest : Form
     {
         if (previousimeEnabled)
         {
-            RequestImeOpen(imwd, true);
+            SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, (IntPtr)1);
             imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
             if (imeEnabled)
             {
@@ -2642,7 +2532,7 @@ class ResidentTest : Form
         }
         else
         {
-            RequestImeOpen(imwd, false);
+            SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, IntPtr.Zero);
             imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
             if (!imeEnabled)
             {
@@ -2661,7 +2551,7 @@ class ResidentTest : Form
     private void SetImeOffList()
     {
         // previousWindowTitle：更新 previousimeEnabled：そのまま
-        RequestImeOpen(imwd, false);
+        SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, IntPtr.Zero);
         imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
         if (!imeEnabled)
         {
@@ -2679,7 +2569,7 @@ class ResidentTest : Form
     }
     private void SetImePreset()
     {
-        RequestImeOpen(imwd, true);
+        SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, (IntPtr)1);
         imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
         if (imeEnabled)
         {
