@@ -1,6 +1,6 @@
 ﻿; AlwaysIME インストーラー（Inno Setup 6.3 以上。7.x でもコンパイルできる書き方にしてある）
 ; ビルド: installer\build.ps1（dotnet publish のあと、このスクリプトを ISCC でコンパイルします）
-; 個別に実行する場合: ISCC /DMyAppVersion=0.8.1 /DPublishDir=publish AlwaysIME.iss
+; 個別に実行する場合: ISCC /DMyAppVersion=0.8.2 /DPublishDir=publish AlwaysIME.iss
 ; ランタイム同梱版は /DSelfContained を付ける（PublishDir は自己完結型の出力で、build.ps1 が作る runtime-files.txt が必要）
 ;
 ; 方針
