@@ -368,12 +368,25 @@ class ResidentTest : Form
     static IntPtr debugPreviousWindowHandle = IntPtr.Zero;
     static string debugPreviousProcessName;
     static string RegistrationWindowTitle;
-    internal static readonly string[][] List = new string[5][];
+    internal static readonly string[][] List = new string[6][];
     internal const int PassArray = 0;
     internal const int ImeOffArray = 1;
     internal const int ImeOffTitleArray = 2;
     internal const int RemoveUpdateTagArray = 3;
     internal const int ImeOffClassArray = 4;
+    internal const int FirstOffFixArray = 5;
+    // 初回IMEオフ補正（FirstOffFixList）。対象アプリは、起動のたびに1回だけ、オフに戻されたIMEをオンに戻す
+    private enum FirstOffState
+    {
+        NotApplied,   // まだIMEオンを反映していない
+        WaitingOff,   // オンを反映した。最初のオフを待っている
+        Done,         // 補正済み（または対象外）。以後は通常の制御だけ
+    }
+    // キーはPID。開始時刻で、PIDの再利用を区別する（取得できないときは DateTime.MinValue）
+    private static readonly Dictionary<int, (DateTime Start, FirstOffState State)> firstOffStates = new();
+    // これより前に起動していたアプリは、起動直後ではないので対象外
+    private static readonly DateTime ownStartTime = Process.GetCurrentProcess().StartTime;
+    private int foregroundProcessId;
     // フォーカスのあるコントロールのクラス名（ImeOffClass に一覧があるときだけ取得する）と、前面のアプリ名との組が一覧にマッチしているか
     static string focusClassName = "";
     static bool focusClassMatchedNow;
@@ -988,6 +1001,7 @@ class ResidentTest : Form
         List[ImeOffTitleArray] = null;
         List[RemoveUpdateTagArray] = null;
         List[ImeOffClassArray] = null;
+        List[FirstOffFixArray] = null;
         val[ConfigPunctuation] = [0, 0];
         val[ConfigSpaceWidth] = [0, 0];
         keyPath[ConfigPunctuation] = @"Software\Microsoft\IME\15.0\IMEJP\MSIME";
@@ -1017,6 +1031,7 @@ class ResidentTest : Form
         List[ImeOffArray] = SplitList(GetSetting("ImeOffList"));
         List[ImeOffTitleArray] = SplitList(GetSetting("ImeOffTitle"));
         List[ImeOffClassArray] = SplitList(GetSetting("ImeOffClass"));
+        List[FirstOffFixArray] = SplitList(GetSetting("FirstOffFixList"));
         List[RemoveUpdateTagArray] = SplitList(GetSetting("UpdateTag"));
         imeInterval = ParseInt(GetSetting("intervalTime"));
         SuspendFewInterval = ParseInt(GetSetting("SuspendFewTime"));
@@ -2388,6 +2403,88 @@ class ResidentTest : Form
         }
         return false;
     }
+    // 初回IMEオフ補正。applied は、今回の監視で通常のIME設定を行ったかどうか。
+    // PassList、タイトルが空、IMEが「無効」の場合は、呼び出し前に MonitorActiveWindow を抜けている
+    private void ApplyFirstOffFix(bool applied)
+    {
+        if (!CheckforegroundprocessName(FirstOffFixArray))
+        {
+            return;
+        }
+        // いまの目標がオンのときだけ扱う（オフの一覧に載っている場合などは何もしない）
+        bool listed = CheckforegroundprocessName(ImeOffArray) || MatchesImeOffRule();
+        bool wantOn = ImeModeGlobal == IMEMODE_OFF
+            ? listed
+            : !listed && (ImeModeGlobal != IMEMODE_GLOBAL || previousimeEnabled);
+        if (!wantOn)
+        {
+            return;
+        }
+
+        var entry = GetFirstOffEntry(foregroundProcessId);
+        if (entry.State == FirstOffState.NotApplied)
+        {
+            if (applied && lastImeSetOk && imeEnabled)
+            {
+                firstOffStates[foregroundProcessId] = (entry.Start, FirstOffState.WaitingOff);
+                Debug.WriteLine($"[FirstOffFix] オンを反映しました。最初のオフを待ちます PID={foregroundProcessId}");
+            }
+        }
+        // 通常の設定をした回は数えない（切替直後の戻りは、通常の再設定で直す）
+        else if (entry.State == FirstOffState.WaitingOff && !applied && !imeEnabled)
+        {
+            ImeSendFailed = false;
+            SetImePreset();
+            if (!ImeSendFailed && imeEnabled)
+            {
+                firstOffStates[foregroundProcessId] = (entry.Start, FirstOffState.Done);
+                AppLog.Info("初回IMEオフ補正: IMEをオンに戻しました");
+            }
+        }
+    }
+
+    // PIDの補正状態を得る。無ければ作る
+    private static (DateTime Start, FirstOffState State) GetFirstOffEntry(int pid)
+    {
+        DateTime start = DateTime.MinValue;
+        try
+        {
+            using Process process = Process.GetProcessById(pid);
+            start = process.StartTime;
+        }
+        catch (Exception ex)
+        {
+            // 管理者権限のプロセスなどは取得できないことがある。PIDだけで扱う
+            Debug.WriteLine($"[FirstOffFix] 開始時刻を取得できません: {ex.Message}");
+        }
+        if (firstOffStates.TryGetValue(pid, out var entry) && entry.Start == start)
+        {
+            return entry;
+        }
+        RemoveExitedFirstOffStates();
+        bool startedBefore = start != DateTime.MinValue && start < ownStartTime;
+        entry = (start, startedBefore ? FirstOffState.Done : FirstOffState.NotApplied);
+        firstOffStates[pid] = entry;
+        return entry;
+    }
+
+    // 終了したプロセスの状態を捨てる（項目を追加するときに掃除する）
+    private static void RemoveExitedFirstOffStates()
+    {
+        var running = new HashSet<int>();
+        foreach (Process process in Process.GetProcesses())
+        {
+            running.Add(process.Id);
+            process.Dispose();
+        }
+        foreach (int pid in new List<int>(firstOffStates.Keys))
+        {
+            if (!running.Contains(pid))
+            {
+                firstOffStates.Remove(pid);
+            }
+        }
+    }
     private bool CheckforegroundWindowTitleRegex(int param)
     {
         if (List[param] != null)
@@ -2720,6 +2817,7 @@ class ResidentTest : Form
                         Process process = Process.GetProcessById((int)processId);
                         // プロセス名を取得
                         foregroundprocessName = process.ProcessName;
+                        foregroundProcessId = (int)processId;
                         // 直前のウィンドウと比べた遷移（デバッグ出力用）
                         string windowChange = TrackForegroundWindow(foregroundWindowHandle, foregroundprocessName);
                         // ウィンドウのタイトルを取得
@@ -2822,7 +2920,8 @@ class ResidentTest : Form
             previousimeEnabled = reapplyWantOn;   // グローバルモードで、戻された状態を引き継がないようにする
             Debug.WriteLine("切替直後にIMEの状態が変わったため、設定し直します");
         }
-        if (foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten)
+        bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten;
+        if (applying)
         {
             lastImeSetOk = false;
             if (ImeModeGlobal == IMEMODE_GLOBAL)
@@ -2889,6 +2988,7 @@ class ResidentTest : Form
                 }
             }
         }
+        ApplyFirstOffFix(applying);
         if (imeEnabled)
         {
             switch (imeConvMode)
