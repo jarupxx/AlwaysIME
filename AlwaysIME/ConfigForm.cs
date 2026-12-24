@@ -60,6 +60,14 @@ public class ConfigForm : Form
         },
         new ConfigCategory
         {
+            AppSettingKey = "FirstOffFixList",
+            Label = "初回IMEオフ補正",
+            Desc = "IMEをオンにした直後、アプリ側の処理でオフに戻される場合に使用します。\r\nIMEをオンにしたあと、最初にオフになったときに、1回だけオンに戻します。\r\n実行ファイル名（拡張子なし）を1行1件で入力してください。\r\n例: Evernote",
+            Type = "list",
+            ListIndex = ResidentTest.FirstOffFixArray,
+        },
+        new ConfigCategory
+        {
             AppSettingKey = "UpdateTag",
             Label = "タイトル除外タグ",
             Desc = "ウィンドウタイトルの変化を判定する際に、無視する部分を表す正規表現です。\r\nマッチした部分を除去してから変化を判定します。\r\n例: \\(更新\\)",
@@ -242,6 +250,7 @@ public class ConfigForm : Form
         { "ImeOffList", "アプリの切り替えやウィンドウタイトルの変化時に、IMEをオフにするアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: cmd,powershell" },
         { "ImeOffTitle", "ウィンドウタイトルにマッチしたらIMEをオフにする正規表現です。\nカンマ区切りで複数指定でき、全アプリ共通で適用されます。\n例: \\.cs$" },
         { "ImeOffClass", "特定の入力欄にフォーカスが移ったとき、IMEを自動的にオフにするIMEをオフにする設定です。\n「アプリ名:クラス名の正規表現」をカンマ区切りで複数指定できます。\nアプリ名は実行ファイル名（拡張子なし）、クラス名は入力欄の種類を識別する情報です。\n例: EXCEL:^EXCEL<$（Excelの数式バー）" },
+        { "FirstOffFixList", "起動直後にIMEがオフへ戻るアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\nIMEをオンにしたあと、最初のオフを1回だけオンに戻します。\nAlwaysIMEより先に起動していたアプリは対象外です。\n例: Evernote" },
         { "UpdateTag", "ウィンドウタイトルの変化を判定するときに無視する部分の正規表現です。\nマッチした部分を除去してから変化を判定します。カンマ区切りで複数指定できます。\n例: \\(更新\\)" },
         { "intervalTime", "IMEの状態を監視する間隔です（ミリ秒）。\n小さいほど反応が早くなりますが、負荷が増えます。\n例: 200" },
         { "SuspendFewTime", "トレイメニュー「一時停止」で、機能を停止する時間です（分）。\nKanaKeySuspend が 1 のときは、一時停止キー（SuspendKey で選んだキー）でも、この時間だけ停止します。" },

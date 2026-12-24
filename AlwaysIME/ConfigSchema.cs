@@ -45,6 +45,7 @@ static class ConfigSchema
         ("ImeOffList", Text()),
         ("ImeOffTitle", RegexList()),
         ("ImeOffClass", AppRegexList()),                                // 「アプリ名:クラス名の正規表現」。そのアプリで、フォーカスのあるコントロールのクラス名にマッチしたらIMEをオフにする
+        ("FirstOffFixList", Text()),                                    // 起動後、最初にIMEがオフに戻されたら、1回だけオンに戻すアプリ
         ("UpdateTag", RegexList()),
         ("NoKeyInputTime", Float(0.1, 1440)),                           // 分。(int)(分*60*1000)が桁あふれしない範囲
         ("SuspendFewTime", Int(1, 1440)),                               // 分
