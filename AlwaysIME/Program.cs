@@ -436,8 +436,8 @@ class ResidentTest : Form
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, [Out] char[] lpClassName, int nMaxCount);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -2233,8 +2233,9 @@ class ResidentTest : Form
         {
             return;
         }
-        var cls = new StringBuilder(256);
-        if (GetClassName(h, cls, cls.Capacity) > 0 && ShellWindowClasses.Contains(cls.ToString()))
+        var cls = new char[256];
+        int length = GetClassName(h, cls, cls.Length);
+        if (length > 0 && ShellWindowClasses.Contains(new string(cls, 0, length)))
         {
             return;
         }
@@ -2765,9 +2766,13 @@ class ResidentTest : Form
         // フォーカス先のクラス名で判定する設定（ImeOffClass）があるときだけ、クラス名を取得する
         if (List[ImeOffClassArray] != null && List[ImeOffClassArray].Length > 0)
         {
-            var classBuilder = new StringBuilder(256);
-            focusClassName = gti.hwndFocus != IntPtr.Zero && GetClassName(gti.hwndFocus, classBuilder, classBuilder.Capacity) > 0
-                ? classBuilder.ToString()
+            var classBuffer = new char[256];
+            int length = gti.hwndFocus != IntPtr.Zero
+                ? GetClassName(gti.hwndFocus, classBuffer, classBuffer.Length)
+                : 0;
+
+            focusClassName = length > 0
+                ? new string(classBuffer, 0, length)
                 : "";
         }
         else
