@@ -317,7 +317,8 @@ class MainWindow
         {
             // 新しいプロセスが「すでに起動している」と判断しないよう、ミューテックスのハンドルを閉じてから起動する
             mutex.Dispose();
-            string exePath = Process.GetCurrentProcess().MainModule.FileName;
+            string exePath = Environment.ProcessPath
+                ?? throw new InvalidOperationException("実行ファイルのパスを取得できません。");
             Process.Start(exePath);
         }
         catch (Exception ex)
