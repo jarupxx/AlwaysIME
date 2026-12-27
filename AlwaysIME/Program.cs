@@ -2024,7 +2024,7 @@ class ResidentTest : Form
         {
             try
             {
-                if (!await RestoreExternalForegroundAsync(cts.Token, "SuspendIme"))
+                if (!await RestoreExternalForegroundAsync("SuspendIme", cts.Token))
                 {
                     AppLog.Warn("一時停止時のIME設定: 元のウィンドウへ前面を戻せなかったため、IMEは操作しません");
                     return;
@@ -2160,7 +2160,7 @@ class ResidentTest : Form
     // 直前に使っていた外部アプリのウィンドウへ、前面を戻す。
     //  戻り値: 戻す必要がなかった、または戻せた場合は true。戻せなかった場合は false
     //  （戻す先が無い・閉じられた・最小化されている、または、前面にならなかった）
-    private static async Task<bool> RestoreExternalForegroundAsync(CancellationToken token, string tag)
+    private static async Task<bool> RestoreExternalForegroundAsync(string tag, CancellationToken token)
     {
         IntPtr foreground = GetForegroundWindow();
         if (GetProcessIdOf(foreground) != (uint)Environment.ProcessId)
@@ -2199,7 +2199,7 @@ class ResidentTest : Form
             {
                 return;
             }
-            if (!await RestoreExternalForegroundAsync(CancellationToken.None, tag))
+            if (!await RestoreExternalForegroundAsync(tag, CancellationToken.None))
             {
                 AppLog.Warn("メニュー操作のあと、元のウィンドウへ前面を戻せませんでした");
             }
@@ -2833,11 +2833,11 @@ class ResidentTest : Form
                         const int nChars = 256;
                         char[] titleBuffer = new char[nChars];
                         int length = GetWindowText(foregroundWindowHandle, titleBuffer, titleBuffer.Length);
-                        
+
                         if (length > 0)
                         {
                             foregroundWindowTitle = new string(titleBuffer, 0, length);
-                        
+
                             if (CheckRemoveUpdateTagRegex(RemoveUpdateTagArray))
                             {
                                 RemoveUpdateTagRegex();
