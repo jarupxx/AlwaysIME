@@ -357,11 +357,11 @@ class ResidentTest : Form
     internal static string ListStateText => ListMeansOn ? "オン" : "オフ";
     internal static string ListStateTag => ListMeansOn ? "ON" : "OFF";
     internal static string RegistrationLabel => "IME" + ListStateText + "に登録";
-    internal static bool darkModeEnabled = false;
+    internal static bool darkModeEnabled;
     static bool previousimeEnabled = true;
     internal static bool AppExitEndEnabled = true;
-    static bool changeIme = false;
-    static bool noKeyInput = false;
+    static bool changeIme;
+    static bool noKeyInput;
     static string foregroundprocessName;
     private static string foregroundWindowTitle;
     // デバッグ出力専用：直前に監視したフォアグラウンドウィンドウ（ウィンドウ遷移の判定に使う）
@@ -420,7 +420,7 @@ class ResidentTest : Form
     private readonly Dictionary<int, Icon> iconCache = new Dictionary<int, Icon>();
     IntPtr imwd;
     int imeConvMode = 0;
-    bool imeEnabled = false;
+    bool imeEnabled;
     internal static readonly char[] separator = [','];
 
     [DllImport("user32.dll")]
@@ -550,7 +550,7 @@ class ResidentTest : Form
     // MS-IME入力設定(レジストリ)
     const string MsImeRegistryPath = @"Software\Microsoft\IME\15.0\IMEJP\MSIME";
     // 「変換キー」/「無変換キー」へのIMEオン・オフ割り当て: 変更前の値を保持して終了時に復元する
-    static bool keyAssignmentRecorded = false;
+    static bool keyAssignmentRecorded;
     static int origKeyAssignment = -1; // -1 = 元々値が存在しなかった
     static readonly string[] keyPath = new string[2];
     static readonly string[] valueName = new string[2];

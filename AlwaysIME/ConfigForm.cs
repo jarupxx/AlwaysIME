@@ -141,7 +141,7 @@ public class ConfigForm : Form
 
     // カテゴリーごとの作業用リスト（"list"タイプのみ使用）
     private readonly Dictionary<int, List<string>> categoryItems = new Dictionary<int, List<string>>();
-    private int selectedCategoryIndex = 0;
+    private int selectedCategoryIndex;
     private int editingIndex = -1; // -1 = 新規追加モード
     private float uiScale = 1f;
 
