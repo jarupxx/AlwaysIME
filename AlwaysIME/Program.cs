@@ -429,8 +429,8 @@ class ResidentTest : Form
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetWindowText(IntPtr hWnd, [Out] char[] lpString, int nMaxCount);
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
@@ -2260,9 +2260,11 @@ class ResidentTest : Form
                 // すでに終了している、またはアクセスできない
             }
         }
-        var title = new StringBuilder(256);
-        GetWindowText(hWnd, title, title.Capacity);
-        return $"0x{hWnd.ToInt64():X} pid={pid} {process} 「{title}」";
+        var title = new char[256];
+        int length = GetWindowText(hWnd, title, title.Length);
+        string windowTitle = length > 0 ? new string(title, 0, length) : "";
+
+        return $"0x{hWnd.ToInt64():X} pid={pid} {process} 「{windowTitle}」";
     }
 
     // ウィンドウを持つプロセスのIDを返す。取得できないときは 0
@@ -2822,10 +2824,13 @@ class ResidentTest : Form
                         string windowChange = TrackForegroundWindow(foregroundWindowHandle, foregroundprocessName);
                         // ウィンドウのタイトルを取得
                         const int nChars = 256;
-                        StringBuilder titleBuilder = new StringBuilder(nChars);
-                        if (GetWindowText(foregroundWindowHandle, titleBuilder, titleBuilder.Capacity) > 0)
+                        char[] titleBuffer = new char[nChars];
+                        int length = GetWindowText(foregroundWindowHandle, titleBuffer, titleBuffer.Length);
+                        
+                        if (length > 0)
                         {
-                            foregroundWindowTitle = titleBuilder.ToString();
+                            foregroundWindowTitle = new string(titleBuffer, 0, length);
+                        
                             if (CheckRemoveUpdateTagRegex(RemoveUpdateTagArray))
                             {
                                 RemoveUpdateTagRegex();
