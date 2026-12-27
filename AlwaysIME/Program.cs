@@ -2399,7 +2399,7 @@ class ResidentTest : Form
             {
                 for (int i = 0; i < List[param].Length; i++)
                 {
-                    if (foregroundprocessName.Equals(List[param][i], StringComparison.CurrentCultureIgnoreCase))
+                    if (foregroundprocessName.Equals(List[param][i], StringComparison.OrdinalIgnoreCase))
                     {
                         return true;
                     }
@@ -2522,7 +2522,7 @@ class ResidentTest : Form
                 continue;   // 形式が正しくない項目は無視する（設定ファイルの検証で警告される）
             }
             string app = entry.Substring(0, colon).Trim();
-            if (!foregroundprocessName.Equals(app, StringComparison.CurrentCultureIgnoreCase))
+            if (!foregroundprocessName.Equals(app, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
