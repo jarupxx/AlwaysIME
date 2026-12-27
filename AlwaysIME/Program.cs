@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System.Configuration;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -2325,7 +2326,7 @@ class ResidentTest : Form
     {
         // App.config の更新
         Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-        config.AppSettings.Settings["AlwaysIMEMode"].Value = mode.ToString();
+        config.AppSettings.Settings["AlwaysIMEMode"].Value = mode.ToString(CultureInfo.InvariantCulture);
         config.Save(ConfigurationSaveMode.Modified);
         ConfigurationManager.RefreshSection("appSettings");
 
@@ -2336,7 +2337,7 @@ class ResidentTest : Form
     {
         // App.config の更新
         Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-        config.AppSettings.Settings["intervalTime"].Value = interval.ToString();
+        config.AppSettings.Settings["intervalTime"].Value = interval.ToString(CultureInfo.InvariantCulture);
         config.Save(ConfigurationSaveMode.Modified);
         ConfigurationManager.RefreshSection("appSettings");
 
