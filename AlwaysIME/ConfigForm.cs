@@ -957,7 +957,10 @@ public class ConfigForm : Form
         if (plus >= 0)
         {
             string hash = v.Substring(plus + 1);
-            v = v.Substring(0, plus) + (hash.Length >= 7 ? " (" + hash.Substring(0, 7) + ")" : "");
+            v = string.Concat(
+                v.AsSpan(0, plus),
+                hash.Length >= 7 ? string.Concat(" (", hash.AsSpan(0, 7), ")") : ""
+            );
         }
         return v;
     }
