@@ -1595,8 +1595,8 @@ public class ConfigForm : Form
             string key = Convert.ToString(row.Cells[ExtColKey].Value, CultureInfo.InvariantCulture) ?? "";
             string value = Convert.ToString(row.Cells[ExtColValue].Value, CultureInfo.InvariantCulture) ?? "";
             row.Visible = filter.Length == 0
-                || key.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0
-                || value.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+                || key.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || value.Contains(filter, StringComparison.OrdinalIgnoreCase);
         }
     }
 
