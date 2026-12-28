@@ -1833,16 +1833,16 @@ class ResidentTest : Form
             switch ((newValue >> 16) & 0x3)
             {
                 case IME_COMMA_PERIOD:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_COMMA_PERIOD] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_COMMA_PERIOD]}」にしました 0x{newValue:X8}");
                     break;
                 case IME_TOUTEN_KUTENN:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_TOUTEN_KUTENN] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_TOUTEN_KUTENN]}」にしました 0x{newValue:X8}");
                     break;
                 case IME_TOUTEN_PERIOD:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_TOUTEN_PERIOD] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_TOUTEN_PERIOD]}」にしました 0x{newValue:X8}");
                     break;
                 case IME_COMMA_KUTENN:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_COMMA_KUTENN] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_COMMA_KUTENN]}」にしました 0x{newValue:X8}");
                     break;
                 default:
                     /* Nothing to do */
