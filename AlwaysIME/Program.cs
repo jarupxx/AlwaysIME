@@ -1064,7 +1064,7 @@ class ResidentTest : Form
                 }
                 else
                 {
-                    AppLog.Warn("Failed to write registory.");
+                    AppLog.Warn("Failed to write registry.");
                 }
             }
         }
@@ -1085,7 +1085,7 @@ class ResidentTest : Form
                 }
                 else
                 {
-                    AppLog.Warn("Failed to write registory.");
+                    AppLog.Warn("Failed to write registry.");
                 }
             }
         }
@@ -1233,7 +1233,7 @@ class ResidentTest : Form
         }
         else
         {
-            AppLog.Warn("Failed to write registory.");
+            AppLog.Warn("Failed to write registry.");
         }
     }
 
@@ -1854,7 +1854,7 @@ class ResidentTest : Form
         }
         else
         {
-            AppLog.Warn("Failed to write registory.");
+            AppLog.Warn("Failed to write registry.");
         }
     }
     private void Space_Click(object sender, EventArgs e)
@@ -1891,7 +1891,7 @@ class ResidentTest : Form
         }
         else
         {
-            AppLog.Warn("Failed to write registory.");
+            AppLog.Warn("Failed to write registry.");
         }
     }
     private void ResumeMenuItem_Click(object sender, EventArgs e)
