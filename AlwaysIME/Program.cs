@@ -408,7 +408,6 @@ class ResidentTest : Form
     // 一時停止に入るときのIME。0: 変更しない / 1: オフにする / 2: オンにする（メニューからでも、キーからでも同じ）
     private static int SuspendImeMode;
     internal static int noKeyInputInterval;
-    private DateTime lastInputTime;
     // 一時停止中は、その待機を取り消すためのフラグを持つ（null = 停止していない）。
     // メニューの「一時停止」「しばらく停止」「再開」と「カタカナ・ひらがなキー」は、すべてこの状態を共有する
     private CancellationTokenSource suspendCts;
@@ -769,7 +768,6 @@ class ResidentTest : Form
         this.timer.Tick += new EventHandler(Timer_Tick);
         this.timer.Start();
         InstallWinEventHooks();
-        this.lastInputTime = DateTime.Now;
     }
 
     // フォームのハンドルができたら、設定に合わせてカタカナ・ひらがなキーの監視を始める
@@ -2585,35 +2583,36 @@ class ResidentTest : Form
     {
         LASTINPUTINFO lastInputInfo = new LASTINPUTINFO();
         lastInputInfo.cbSize = (uint)Marshal.SizeOf(lastInputInfo);
-        GetLastInputInfo(ref lastInputInfo);
-        lastInputTime = DateTime.Now.AddMilliseconds(-(Environment.TickCount - lastInputInfo.dwTime));
-        if ((DateTime.Now - lastInputTime).TotalMilliseconds >= noKeyInputInterval)
+        if (GetLastInputInfo(ref lastInputInfo))
         {
-            if (!noKeyInput)
+            uint idleMs = unchecked((uint)Environment.TickCount - lastInputInfo.dwTime);
+            if (idleMs >= noKeyInputInterval)
             {
-                Debug.WriteLine($"{noKeyInputInterval / 1000}秒間キーボードやマウス入力がありません");
-                // メインの判定と同じ基準で復元する（アプリ名とタイトルの両方を見る）。
-                // モード2では一覧が「オンにする例外」なので、オフ/オンを逆にする
-                bool listed = CheckforegroundprocessName(ImeOffArray)
-                    || MatchesImeOffRule();
-                bool wantOff = ListMeansOn ? !listed : listed;
-                if (wantOff)
+                if (!noKeyInput)
                 {
-                    SetImeOffList();
+                    Debug.WriteLine($"{noKeyInputInterval / 1000}秒間キーボードやマウス入力がありません");
+                    // メインの判定と同じ基準で復元する（アプリ名とタイトルの両方を見る）。
+                    // モード2では一覧が「オンにする例外」なので、オフ/オンを逆にする
+                    bool listed = CheckforegroundprocessName(ImeOffArray)
+                        || MatchesImeOffRule();
+                    bool wantOff = ListMeansOn ? !listed : listed;
+                    if (wantOff)
+                    {
+                        SetImeOffList();
+                    }
+                    else
+                    {
+                        SetImePreset();
+                    }
+                    noKeyInput = true;
                 }
-                else
-                {
-                    SetImePreset();
-                }
-                noKeyInput = true;
+            }
+            else
+            {
+                noKeyInput = false;
             }
         }
-        else
-        {
-            noKeyInput = false;
-        }
     }
-
     private void SetImeGlobal()
     {
         if (previousimeEnabled)
