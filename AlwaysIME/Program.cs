@@ -1876,10 +1876,10 @@ class ResidentTest : Form
                     Debug.WriteLine($"スペースを現在の入力モードにしました");
                     break;
                 case IME_FULL_WIDTH_SPACE:
-                    Debug.WriteLine($"スペースを常に" + SpaceWidthText[IME_FULL_WIDTH_SPACE] + "にしました");
+                    Debug.WriteLine($"スペースを常に{SpaceWidthText[IME_FULL_WIDTH_SPACE]}にしました");
                     break;
                 case IME_HALF_WIDTH_SPACE:
-                    Debug.WriteLine($"スペースを常に" + SpaceWidthText[IME_HALF_WIDTH_SPACE] + "にしました");
+                    Debug.WriteLine($"スペースを常に{SpaceWidthText[IME_HALF_WIDTH_SPACE]}にしました");
                     break;
                 default:
                     /* Nothing to do */
