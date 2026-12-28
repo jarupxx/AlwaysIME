@@ -385,6 +385,7 @@ public class ConfigForm : Form
             Minimum = 6,   // 6秒 = 0.1分（NoKeyInputTime の下限）
             Maximum = 3600,
             Value = 45,
+            ImeMode = ImeMode.Disable,
         };
         this.Controls.Add(secondsLabel);
         this.Controls.Add(secondsCtrl);
@@ -736,6 +737,7 @@ public class ConfigForm : Form
             Minimum = 1,     // SuspendFewTime / SuspendTime の範囲（1〜1440分）
             Maximum = 1440,
             Value = 5,
+            ImeMode = ImeMode.Disable,
         };
         Label lblKanaFewUnit = MakeMsImeLabel("分", kcValueX + kcNumW + SP, kcRowFew + kcDy, (int)(30 * uiScale), (int)(20 * uiScale));
         Label lblKanaLong = MakeMsImeLabel("「しばらく停止」の時間", RX, kcRowLong + kcDy, kcLblW, (int)(20 * uiScale));
@@ -746,6 +748,7 @@ public class ConfigForm : Form
             Minimum = 1,
             Maximum = 1440,
             Value = 45,
+            ImeMode = ImeMode.Disable,
         };
         Label lblKanaLongUnit = MakeMsImeLabel("分", kcValueX + kcNumW + SP, kcRowLong + kcDy, (int)(30 * uiScale), (int)(20 * uiScale));
 
