@@ -77,8 +77,8 @@ public class ConfigForm : Form
         new ConfigCategory
         {
             AppSettingKey = "NoKeyInputTime",
-            Label = "未入力タイムアウト",
-            Desc = "指定した時間キーボードおよびマウスの操作がない場合、IMEを" + (ResidentTest.ListMeansOn ? "オフ" : "オン") + "にする設定です。" + ModeNote + "\r\n\r\nパソコンから離れている間のIMEの状態を引き継がず、\r\n次に操作を再開するときに、設定された入力状態から始められるようにします。\r\n秒単位で入力してください。",
+            Label = "無操作時のIME設定",
+            Desc = "キーボードやマウスを一定時間操作しなかったとき、IMEを" + (ResidentTest.ListMeansOn ? "オフ" : "オン") + "にします。" + ModeNote + "\r\n\r\nパソコンから離れて戻ったときなどにIMEの状態を引き継がず、いつも同じ状態から入力を始められるようにします。\r\n時間は秒単位で指定してください。",
             Type = "seconds",
         },
         new ConfigCategory
