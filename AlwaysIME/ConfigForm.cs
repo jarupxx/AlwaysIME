@@ -21,7 +21,7 @@ public class ConfigForm : Form
 
     // モード2では一覧が「例外（IMEオン）」になることを説明に添える（設定キー名はImeOffList/ImeOffTitleのまま）
     private static string ModeNote => ResidentTest.ListMeansOn
-        ? "\r\n（IMEの制御モードが2のため、IMEは通常オフで、ここに載せたものだけオンになります）"
+        ? "\r\n（IMEの制御モードが2のため、IMEは通常オフで、「IME-ON」の項目に登録したものだけオンになります）"
         : "";
 
     private readonly ConfigCategory[] categories = new ConfigCategory[]
@@ -78,7 +78,7 @@ public class ConfigForm : Form
         {
             AppSettingKey = "NoKeyInputTime",
             Label = "未入力タイムアウト",
-            Desc = "この時間、キーボードやマウスの入力が無かったら、IMEの制御状態を復元します。\r\n秒単位で入力してください。",
+            Desc = "指定した時間キーボードおよびマウスの操作がない場合、IMEを" + (ResidentTest.ListMeansOn ? "オフ" : "オン") + "にする設定です。" + ModeNote + "\r\n\r\nパソコンから離れている間のIMEの状態を引き継がず、\r\n次に操作を再開するときに、設定された入力状態から始められるようにします。\r\n秒単位で入力してください。",
             Type = "seconds",
         },
         new ConfigCategory
@@ -258,7 +258,7 @@ public class ConfigForm : Form
         { "KanaKeySuspend", "SuspendKey で選んだキーを押したときに、機能を一時停止するかどうかです。停止中にもう一度押すと再開します。\n0: 使わない\n1: 「一時停止」の時間（SuspendFewTime）だけ停止\n2: 「しばらく停止」の時間（SuspendTime）だけ停止\n※ キー自体の動作（IMEの切り替え）は妨げません。" },
         { "SuspendIme", "一時停止に入るときの、IMEの状態です。トレイメニューの「一時停止」「しばらく停止」でも、一時停止キーでも、同じ設定です。\n0: 変更しない\n1: オフにする（切り替えではなく、オフへ直接セットします）\n2: オンにする\n※ キーを押した直後のIME切り替え（「カタカナ・ひらがな・ローマ字」キーなど）のあとに反映するため、少し遅れます。" },
         { "SuspendKey", "一時停止に使うキーです。KanaKeySuspend が 1 または 2 のときに有効です。\nkana: カタカナ・ひらがな・ローマ字\nhenkan: 変換\nmuhenkan: 無変換\npause: Pause" },
-        { "NoKeyInputTime", "この時間、キーボードやマウスの入力が無かったら、IMEの制御状態を復元します。\n単位は分です。" },
+        { "NoKeyInputTime", "この時間、キーボードやマウスの入力が無かったら、IMEの制御状態を復元します。\n単位は秒です。" },
         { "Punctuation", "MS-IMEの句読点を「初期値,切替先」の形式で指定します。\n0: ，．  1: 、。  2: 、．  3: ，。\n例: 1,3\n※ MsImeSwitch が 1 のときに有効です。" },
         { "SpaceWidth", "MS-IMEのスペース入力を「初期値,切替先」の形式で指定します。\n0: 現在の入力モード  1: 常に全角  2: 常に半角\n例: 1,2\n※ MsImeSwitch が 1 のときに有効です。" },
         { "MsImeSwitch", "スペース / 句読点の切替を有効にするかどうかです。\n1: 有効（トレイメニューから切替できます）\n0: 無効（レジストリへの書き込みを行いません）" },
@@ -1675,9 +1675,7 @@ public class ConfigForm : Form
     // 下段の入力欄は動かさず、リストの高さを縮めて収める
     private void FitListPanelToDescription()
     {
-        int needed = TextRenderer.MeasureText(descLabel.Text, descLabel.Font,
-            new Size(descLabel.Width, int.MaxValue), TextFormatFlags.WordBreak).Height + (int)(4 * uiScale);
-        int extra = Math.Max(0, needed - descBaseHeight);
+        int extra = MeasureDescriptionExtra();
         // リストが小さくなりすぎないよう、ずらす量には上限を設ける
         extra = Math.Min(extra, Math.Max(0, listBaseHeight - (int)(80 * uiScale)));
 
@@ -1689,6 +1687,23 @@ public class ConfigForm : Form
         btnDelete.Top = top + (int)(28 * uiScale);
         btnUp.Top = top + (int)(60 * uiScale);
         btnDown.Top = top + (int)(88 * uiScale);
+    }
+
+    // 説明文が既定の高さを超える分の高さ
+    private int MeasureDescriptionExtra()
+    {
+        int needed = TextRenderer.MeasureText(descLabel.Text, descLabel.Font,
+            new Size(descLabel.Width, int.MaxValue), TextFormatFlags.WordBreak).Height + (int)(4 * uiScale);
+        return Math.Max(0, needed - descBaseHeight);
+    }
+
+    // 秒数パネルも、説明文が長いときは説明ラベルを広げ、その分だけ下げる
+    private void FitSecondsPanelToDescription()
+    {
+        int extra = MeasureDescriptionExtra();
+        descLabel.Height = descBaseHeight + extra;
+        secondsLabel.Top = listBaseTop + extra;
+        secondsCtrl.Top = listBaseTop + extra;
     }
 
     private void RenderCategory(int idx)
@@ -1704,6 +1719,10 @@ public class ConfigForm : Form
         if (isList)
         {
             FitListPanelToDescription();
+        }
+        else if (cat.Type == "seconds")
+        {
+            FitSecondsPanelToDescription();
         }
         else
         {

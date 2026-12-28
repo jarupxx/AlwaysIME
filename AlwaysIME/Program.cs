@@ -2588,7 +2588,8 @@ class ResidentTest : Form
             uint idleMs = unchecked((uint)Environment.TickCount - lastInputInfo.dwTime);
             if (idleMs >= noKeyInputInterval)
             {
-                if (!noKeyInput)
+                // PassList のアプリは操作しない（ImeOffClass に一致するときは、通常の判定と同じく優先する）
+                if (!noKeyInput && (!CheckforegroundprocessName(PassArray) || focusClassMatchedNow))
                 {
                     Debug.WriteLine($"{noKeyInputInterval / 1000}秒間キーボードやマウス入力がありません");
                     // メインの判定と同じ基準で復元する（アプリ名とタイトルの両方を見る）。
@@ -2613,6 +2614,7 @@ class ResidentTest : Form
             }
         }
     }
+
     private void SetImeGlobal()
     {
         if (previousimeEnabled)
