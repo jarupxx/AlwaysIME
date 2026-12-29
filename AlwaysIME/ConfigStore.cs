@@ -1,4 +1,5 @@
 using System.Configuration;
+using System.Globalization;
 using System.Xml.Linq;
 
 // 設定ファイル（AlwaysIME.dll.config）の保存場所を管理する
@@ -167,16 +168,16 @@ static class ConfigStore
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("設定ファイルに問題が見つかりました。\n対処方法がわからない場合は、PCの管理者や、PCの設定に詳しい方にご相談ください。");
         sb.AppendLine();
-        sb.AppendLine($"ひな形ファイルに問題があります（{kind}）。");
-        sb.AppendLine($"ファイル: {templatePath}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"ひな形ファイルに問題があります（{kind}）。");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"ファイル: {templatePath}");
         if (!string.IsNullOrEmpty(keys))
         {
-            sb.AppendLine($"対象のキー: {keys}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"対象のキー: {keys}");
         }
         if (AppLog.IsEnabled)
         {
             sb.AppendLine();
-            sb.Append($"詳細はログを参照してください: {AppLog.FilePath}");
+            sb.Append(CultureInfo.InvariantCulture, $"詳細はログを参照してください: {AppLog.FilePath}");
         }
         MessageBox.Show(sb.ToString().TrimEnd(), "AlwaysIME", MessageBoxButtons.OK, MessageBoxIcon.Error);
         return false;

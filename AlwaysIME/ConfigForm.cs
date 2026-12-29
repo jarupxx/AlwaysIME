@@ -141,7 +141,7 @@ public class ConfigForm : Form
 
     // カテゴリーごとの作業用リスト（"list"タイプのみ使用）
     private readonly Dictionary<int, List<string>> categoryItems = new Dictionary<int, List<string>>();
-    private int selectedCategoryIndex = 0;
+    private int selectedCategoryIndex;
     private int editingIndex = -1; // -1 = 新規追加モード
     private float uiScale = 1f;
 
@@ -385,6 +385,7 @@ public class ConfigForm : Form
             Minimum = 6,   // 6秒 = 0.1分（NoKeyInputTime の下限）
             Maximum = 3600,
             Value = 45,
+            ImeMode = ImeMode.Disable,
         };
         this.Controls.Add(secondsLabel);
         this.Controls.Add(secondsCtrl);
@@ -736,6 +737,7 @@ public class ConfigForm : Form
             Minimum = 1,     // SuspendFewTime / SuspendTime の範囲（1〜1440分）
             Maximum = 1440,
             Value = 5,
+            ImeMode = ImeMode.Disable,
         };
         Label lblKanaFewUnit = MakeMsImeLabel("分", kcValueX + kcNumW + SP, kcRowFew + kcDy, (int)(30 * uiScale), (int)(20 * uiScale));
         Label lblKanaLong = MakeMsImeLabel("「しばらく停止」の時間", RX, kcRowLong + kcDy, kcLblW, (int)(20 * uiScale));
@@ -746,6 +748,7 @@ public class ConfigForm : Form
             Minimum = 1,
             Maximum = 1440,
             Value = 45,
+            ImeMode = ImeMode.Disable,
         };
         Label lblKanaLongUnit = MakeMsImeLabel("分", kcValueX + kcNumW + SP, kcRowLong + kcDy, (int)(30 * uiScale), (int)(20 * uiScale));
 
@@ -957,7 +960,10 @@ public class ConfigForm : Form
         if (plus >= 0)
         {
             string hash = v.Substring(plus + 1);
-            v = v.Substring(0, plus) + (hash.Length >= 7 ? " (" + hash.Substring(0, 7) + ")" : "");
+            v = string.Concat(
+                v.AsSpan(0, plus),
+                hash.Length >= 7 ? string.Concat(" (", hash.AsSpan(0, 7), ")") : ""
+            );
         }
         return v;
     }
@@ -1217,7 +1223,7 @@ public class ConfigForm : Form
         foreach (int v in keepList)
         {
             backupKeepValues.Add(v);
-            cmbBackupKeep.Items.Add(v.ToString());
+            cmbBackupKeep.Items.Add(v.ToString(CultureInfo.InvariantCulture));
         }
         cmbBackupKeep.SelectedIndex = backupKeepValues.IndexOf(keep);
     }
@@ -1403,7 +1409,7 @@ public class ConfigForm : Form
 
     private static string DescribeBackup(BackupService.BackupEntry entry)
     {
-        string date = entry.SavedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm");
+        string date = entry.SavedUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm",CultureInfo.InvariantCulture);
         return entry.Kind switch
         {
             BackupService.BackupKind.Latest => $"最新の設定　{date}",
@@ -1427,9 +1433,11 @@ public class ConfigForm : Form
         var latest = backupChoices.FirstOrDefault(b => b.Kind == BackupService.BackupKind.Latest);
         var stable = backupChoices.FirstOrDefault(b => b.Kind == BackupService.BackupKind.Stable);
         lblBackupLatest.Text =
-            "最新のバックアップ: " + (latest != null ? latest.SavedUtc.ToLocalTime().ToString("yyyy年M月d日 HH:mm") : "なし") + "\r\n" +
+            "最新のバックアップ: " + (latest != null
+                ? latest.SavedUtc.ToLocalTime().ToString("yyyy年M月d日 HH:mm", CultureInfo.InvariantCulture)
+                : "なし") + "\r\n" +
             "最新の安定版: " + (stable != null
-                ? $"#{stable.Seq}（{stable.SavedUtc.ToLocalTime():yyyy年M月d日 HH:mm}）"
+                ? $"#{stable.Seq.ToString(CultureInfo.InvariantCulture)}（{stable.SavedUtc.ToLocalTime().ToString("yyyy年M月d日 HH:mm", CultureInfo.InvariantCulture)}）"
                 : "なし");
         UpdateRestoreButton();
     }
@@ -1587,11 +1595,11 @@ public class ConfigForm : Form
         extGrid.CurrentCell = null; // 現在行は非表示にできないため
         foreach (DataGridViewRow row in extGrid.Rows)
         {
-            string key = Convert.ToString(row.Cells[ExtColKey].Value) ?? "";
-            string value = Convert.ToString(row.Cells[ExtColValue].Value) ?? "";
+            string key = Convert.ToString(row.Cells[ExtColKey].Value, CultureInfo.InvariantCulture) ?? "";
+            string value = Convert.ToString(row.Cells[ExtColValue].Value, CultureInfo.InvariantCulture) ?? "";
             row.Visible = filter.Length == 0
-                || key.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0
-                || value.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+                || key.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || value.Contains(filter, StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -1601,7 +1609,7 @@ public class ConfigForm : Form
         if (extLoading || e.RowIndex < 0 || extGrid.Columns[e.ColumnIndex].Name != ExtColValue)
             return;
         DataGridViewRow row = extGrid.Rows[e.RowIndex];
-        SetExtValue(row, Convert.ToString(row.Cells[ExtColValue].Value) ?? "");
+        SetExtValue(row, Convert.ToString(row.Cells[ExtColValue].Value, CultureInfo.InvariantCulture) ?? "");
     }
 
     // 「リセット」ボタン: そのキーの値を初期値に戻す
@@ -1610,7 +1618,7 @@ public class ConfigForm : Form
         if (e.RowIndex < 0 || extGrid.Columns[e.ColumnIndex].Name != ExtColReset)
             return;
         DataGridViewRow row = extGrid.Rows[e.RowIndex];
-        string key = Convert.ToString(row.Cells[ExtColKey].Value) ?? "";
+        string key = Convert.ToString(row.Cells[ExtColKey].Value, CultureInfo.InvariantCulture) ?? "";
         if (!ConfigStore.Defaults.TryGetValue(key, out string defaultValue))
             return;
         extGrid.EndEdit();
@@ -1619,7 +1627,7 @@ public class ConfigForm : Form
 
     private void SetExtValue(DataGridViewRow row, string value)
     {
-        string key = Convert.ToString(row.Cells[ExtColKey].Value) ?? "";
+        string key = Convert.ToString(row.Cells[ExtColKey].Value, CultureInfo.InvariantCulture) ?? "";
         extLoading = true;
         row.Cells[ExtColValue].Value = value;
         extLoading = false;
@@ -1634,8 +1642,8 @@ public class ConfigForm : Form
     // 変更済みの値は太字+背景色、初期値のままならリセットボタンを灰色にする
     private void UpdateExtRowStyle(DataGridViewRow row)
     {
-        string key = Convert.ToString(row.Cells[ExtColKey].Value) ?? "";
-        string current = Convert.ToString(row.Cells[ExtColValue].Value) ?? "";
+        string key = Convert.ToString(row.Cells[ExtColKey].Value, CultureInfo.InvariantCulture) ?? "";
+        string current = Convert.ToString(row.Cells[ExtColValue].Value, CultureInfo.InvariantCulture) ?? "";
         bool changed = extPending.ContainsKey(key);
         bool atDefault = !ConfigStore.Defaults.TryGetValue(key, out string defaultValue) || current == defaultValue;
 

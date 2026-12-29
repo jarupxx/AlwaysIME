@@ -1,5 +1,6 @@
 using System.Configuration;
 using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -357,7 +358,7 @@ static class AppLog
     private static string Format(DateTime now, int severity, string message, Exception ex, string note)
     {
         var sb = new StringBuilder();
-        sb.Append(now.ToString("yyyy-MM-dd HH:mm:ss.fff"));
+        sb.Append(now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture));
         sb.Append(" [").Append(SeverityLabel(severity)).Append("] [T").Append(Environment.CurrentManagedThreadId).Append("] ");
         sb.Append(message);
         if (note != null)
@@ -507,7 +508,7 @@ static class AppLog
         {
             using (Process p = Process.GetCurrentProcess())
             {
-                return p.SessionId.ToString();
+                return p.SessionId.ToString(CultureInfo.InvariantCulture);
             }
         }
         catch

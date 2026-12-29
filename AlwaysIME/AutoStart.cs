@@ -351,7 +351,7 @@ static class AutoStart
         string rid = "";
         if (!string.IsNullOrEmpty(sid) && sid.Contains('-'))
         {
-            rid = "_" + sid.Substring(sid.LastIndexOf('-') + 1);
+            rid = string.Concat("_", sid.AsSpan(sid.LastIndexOf('-') + 1));
         }
         return TaskFolder + "AutoStart_" + user + rid;
     }

@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System.Configuration;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -316,7 +317,8 @@ class MainWindow
         {
             // 新しいプロセスが「すでに起動している」と判断しないよう、ミューテックスのハンドルを閉じてから起動する
             mutex.Dispose();
-            string exePath = Process.GetCurrentProcess().MainModule.FileName;
+            string exePath = Environment.ProcessPath
+                ?? throw new InvalidOperationException("実行ファイルのパスを取得できません。");
             Process.Start(exePath);
         }
         catch (Exception ex)
@@ -357,11 +359,11 @@ class ResidentTest : Form
     internal static string ListStateText => ListMeansOn ? "オン" : "オフ";
     internal static string ListStateTag => ListMeansOn ? "ON" : "OFF";
     internal static string RegistrationLabel => "IME" + ListStateText + "に登録";
-    internal static bool darkModeEnabled = false;
+    internal static bool darkModeEnabled;
     static bool previousimeEnabled = true;
     internal static bool AppExitEndEnabled = true;
-    static bool changeIme = false;
-    static bool noKeyInput = false;
+    static bool changeIme;
+    static bool noKeyInput;
     static string foregroundprocessName;
     private static string foregroundWindowTitle;
     // デバッグ出力専用：直前に監視したフォアグラウンドウィンドウ（ウィンドウ遷移の判定に使う）
@@ -406,7 +408,6 @@ class ResidentTest : Form
     // 一時停止に入るときのIME。0: 変更しない / 1: オフにする / 2: オンにする（メニューからでも、キーからでも同じ）
     private static int SuspendImeMode;
     internal static int noKeyInputInterval;
-    private DateTime lastInputTime;
     // 一時停止中は、その待機を取り消すためのフラグを持つ（null = 停止していない）。
     // メニューの「一時停止」「しばらく停止」「再開」と「カタカナ・ひらがなキー」は、すべてこの状態を共有する
     private CancellationTokenSource suspendCts;
@@ -420,7 +421,7 @@ class ResidentTest : Form
     private readonly Dictionary<int, Icon> iconCache = new Dictionary<int, Icon>();
     IntPtr imwd;
     int imeConvMode = 0;
-    bool imeEnabled = false;
+    bool imeEnabled;
     internal static readonly char[] separator = [','];
 
     [DllImport("user32.dll")]
@@ -429,14 +430,14 @@ class ResidentTest : Form
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
-    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetWindowText(IntPtr hWnd, [Out] char[] lpString, int nMaxCount);
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, [Out] char[] lpClassName, int nMaxCount);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -550,7 +551,7 @@ class ResidentTest : Form
     // MS-IME入力設定(レジストリ)
     const string MsImeRegistryPath = @"Software\Microsoft\IME\15.0\IMEJP\MSIME";
     // 「変換キー」/「無変換キー」へのIMEオン・オフ割り当て: 変更前の値を保持して終了時に復元する
-    static bool keyAssignmentRecorded = false;
+    static bool keyAssignmentRecorded;
     static int origKeyAssignment = -1; // -1 = 元々値が存在しなかった
     static readonly string[] keyPath = new string[2];
     static readonly string[] valueName = new string[2];
@@ -767,7 +768,6 @@ class ResidentTest : Form
         this.timer.Tick += new EventHandler(Timer_Tick);
         this.timer.Start();
         InstallWinEventHooks();
-        this.lastInputTime = DateTime.Now;
     }
 
     // フォームのハンドルができたら、設定に合わせてカタカナ・ひらがなキーの監視を始める
@@ -1062,7 +1062,7 @@ class ResidentTest : Form
                 }
                 else
                 {
-                    AppLog.Warn("Failed to write registory.");
+                    AppLog.Warn("Failed to write registry.");
                 }
             }
         }
@@ -1083,7 +1083,7 @@ class ResidentTest : Form
                 }
                 else
                 {
-                    AppLog.Warn("Failed to write registory.");
+                    AppLog.Warn("Failed to write registry.");
                 }
             }
         }
@@ -1231,7 +1231,7 @@ class ResidentTest : Form
         }
         else
         {
-            AppLog.Warn("Failed to write registory.");
+            AppLog.Warn("Failed to write registry.");
         }
     }
 
@@ -1833,16 +1833,16 @@ class ResidentTest : Form
             switch ((newValue >> 16) & 0x3)
             {
                 case IME_COMMA_PERIOD:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_COMMA_PERIOD] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_COMMA_PERIOD]}」にしました 0x{newValue:X8}");
                     break;
                 case IME_TOUTEN_KUTENN:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_TOUTEN_KUTENN] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_TOUTEN_KUTENN]}」にしました 0x{newValue:X8}");
                     break;
                 case IME_TOUTEN_PERIOD:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_TOUTEN_PERIOD] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_TOUTEN_PERIOD]}」にしました 0x{newValue:X8}");
                     break;
                 case IME_COMMA_KUTENN:
-                    Debug.WriteLine($"句読点を「" + PunctuationText[IME_COMMA_KUTENN] + "」にしました 0x{0:X8}", newValue);
+                    Debug.WriteLine($"句読点を「{PunctuationText[IME_COMMA_KUTENN]}」にしました 0x{newValue:X8}");
                     break;
                 default:
                     /* Nothing to do */
@@ -1852,7 +1852,7 @@ class ResidentTest : Form
         }
         else
         {
-            AppLog.Warn("Failed to write registory.");
+            AppLog.Warn("Failed to write registry.");
         }
     }
     private void Space_Click(object sender, EventArgs e)
@@ -1876,10 +1876,10 @@ class ResidentTest : Form
                     Debug.WriteLine($"スペースを現在の入力モードにしました");
                     break;
                 case IME_FULL_WIDTH_SPACE:
-                    Debug.WriteLine($"スペースを常に" + SpaceWidthText[IME_FULL_WIDTH_SPACE] + "にしました");
+                    Debug.WriteLine($"スペースを常に{SpaceWidthText[IME_FULL_WIDTH_SPACE]}にしました");
                     break;
                 case IME_HALF_WIDTH_SPACE:
-                    Debug.WriteLine($"スペースを常に" + SpaceWidthText[IME_HALF_WIDTH_SPACE] + "にしました");
+                    Debug.WriteLine($"スペースを常に{SpaceWidthText[IME_HALF_WIDTH_SPACE]}にしました");
                     break;
                 default:
                     /* Nothing to do */
@@ -1889,7 +1889,7 @@ class ResidentTest : Form
         }
         else
         {
-            AppLog.Warn("Failed to write registory.");
+            AppLog.Warn("Failed to write registry.");
         }
     }
     private void ResumeMenuItem_Click(object sender, EventArgs e)
@@ -2022,7 +2022,7 @@ class ResidentTest : Form
         {
             try
             {
-                if (!await RestoreExternalForegroundAsync(cts.Token, "SuspendIme"))
+                if (!await RestoreExternalForegroundAsync("SuspendIme", cts.Token))
                 {
                     AppLog.Warn("一時停止時のIME設定: 元のウィンドウへ前面を戻せなかったため、IMEは操作しません");
                     return;
@@ -2158,7 +2158,7 @@ class ResidentTest : Form
     // 直前に使っていた外部アプリのウィンドウへ、前面を戻す。
     //  戻り値: 戻す必要がなかった、または戻せた場合は true。戻せなかった場合は false
     //  （戻す先が無い・閉じられた・最小化されている、または、前面にならなかった）
-    private static async Task<bool> RestoreExternalForegroundAsync(CancellationToken token, string tag)
+    private static async Task<bool> RestoreExternalForegroundAsync(string tag, CancellationToken token)
     {
         IntPtr foreground = GetForegroundWindow();
         if (GetProcessIdOf(foreground) != (uint)Environment.ProcessId)
@@ -2197,7 +2197,7 @@ class ResidentTest : Form
             {
                 return;
             }
-            if (!await RestoreExternalForegroundAsync(CancellationToken.None, tag))
+            if (!await RestoreExternalForegroundAsync(tag, CancellationToken.None))
             {
                 AppLog.Warn("メニュー操作のあと、元のウィンドウへ前面を戻せませんでした");
             }
@@ -2232,8 +2232,9 @@ class ResidentTest : Form
         {
             return;
         }
-        var cls = new StringBuilder(256);
-        if (GetClassName(h, cls, cls.Capacity) > 0 && ShellWindowClasses.Contains(cls.ToString()))
+        var cls = new char[256];
+        int length = GetClassName(h, cls, cls.Length);
+        if (length > 0 && ShellWindowClasses.Contains(new string(cls, 0, length)))
         {
             return;
         }
@@ -2260,9 +2261,11 @@ class ResidentTest : Form
                 // すでに終了している、またはアクセスできない
             }
         }
-        var title = new StringBuilder(256);
-        GetWindowText(hWnd, title, title.Capacity);
-        return $"0x{hWnd.ToInt64():X} pid={pid} {process} 「{title}」";
+        var title = new char[256];
+        int length = GetWindowText(hWnd, title, title.Length);
+        string windowTitle = length > 0 ? new string(title, 0, length) : "";
+
+        return $"0x{hWnd.ToInt64():X} pid={pid} {process} 「{windowTitle}」";
     }
 
     // ウィンドウを持つプロセスのIDを返す。取得できないときは 0
@@ -2323,7 +2326,7 @@ class ResidentTest : Form
     {
         // App.config の更新
         Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-        config.AppSettings.Settings["AlwaysIMEMode"].Value = mode.ToString();
+        config.AppSettings.Settings["AlwaysIMEMode"].Value = mode.ToString(CultureInfo.InvariantCulture);
         config.Save(ConfigurationSaveMode.Modified);
         ConfigurationManager.RefreshSection("appSettings");
 
@@ -2334,7 +2337,7 @@ class ResidentTest : Form
     {
         // App.config の更新
         Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
-        config.AppSettings.Settings["intervalTime"].Value = interval.ToString();
+        config.AppSettings.Settings["intervalTime"].Value = interval.ToString(CultureInfo.InvariantCulture);
         config.Save(ConfigurationSaveMode.Modified);
         ConfigurationManager.RefreshSection("appSettings");
 
@@ -2394,7 +2397,7 @@ class ResidentTest : Form
             {
                 for (int i = 0; i < List[param].Length; i++)
                 {
-                    if (foregroundprocessName.Equals(List[param][i], StringComparison.CurrentCultureIgnoreCase))
+                    if (foregroundprocessName.Equals(List[param][i], StringComparison.OrdinalIgnoreCase))
                     {
                         return true;
                     }
@@ -2517,7 +2520,7 @@ class ResidentTest : Form
                 continue;   // 形式が正しくない項目は無視する（設定ファイルの検証で警告される）
             }
             string app = entry.Substring(0, colon).Trim();
-            if (!foregroundprocessName.Equals(app, StringComparison.CurrentCultureIgnoreCase))
+            if (!foregroundprocessName.Equals(app, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -2580,35 +2583,36 @@ class ResidentTest : Form
     {
         LASTINPUTINFO lastInputInfo = new LASTINPUTINFO();
         lastInputInfo.cbSize = (uint)Marshal.SizeOf(lastInputInfo);
-        GetLastInputInfo(ref lastInputInfo);
-        lastInputTime = DateTime.Now.AddMilliseconds(-(Environment.TickCount - lastInputInfo.dwTime));
-        if ((DateTime.Now - lastInputTime).TotalMilliseconds >= noKeyInputInterval)
+        if (GetLastInputInfo(ref lastInputInfo))
         {
-            if (!noKeyInput)
+            uint idleMs = unchecked((uint)Environment.TickCount - lastInputInfo.dwTime);
+            if (idleMs >= noKeyInputInterval)
             {
-                Debug.WriteLine($"{noKeyInputInterval / 1000}秒間キーボードやマウス入力がありません");
-                // メインの判定と同じ基準で復元する（アプリ名とタイトルの両方を見る）。
-                // モード2では一覧が「オンにする例外」なので、オフ/オンを逆にする
-                bool listed = CheckforegroundprocessName(ImeOffArray)
-                    || MatchesImeOffRule();
-                bool wantOff = ListMeansOn ? !listed : listed;
-                if (wantOff)
+                if (!noKeyInput)
                 {
-                    SetImeOffList();
+                    Debug.WriteLine($"{noKeyInputInterval / 1000}秒間キーボードやマウス入力がありません");
+                    // メインの判定と同じ基準で復元する（アプリ名とタイトルの両方を見る）。
+                    // モード2では一覧が「オンにする例外」なので、オフ/オンを逆にする
+                    bool listed = CheckforegroundprocessName(ImeOffArray)
+                        || MatchesImeOffRule();
+                    bool wantOff = ListMeansOn ? !listed : listed;
+                    if (wantOff)
+                    {
+                        SetImeOffList();
+                    }
+                    else
+                    {
+                        SetImePreset();
+                    }
+                    noKeyInput = true;
                 }
-                else
-                {
-                    SetImePreset();
-                }
-                noKeyInput = true;
+            }
+            else
+            {
+                noKeyInput = false;
             }
         }
-        else
-        {
-            noKeyInput = false;
-        }
     }
-
     private void SetImeGlobal()
     {
         if (previousimeEnabled)
@@ -2762,9 +2766,13 @@ class ResidentTest : Form
         // フォーカス先のクラス名で判定する設定（ImeOffClass）があるときだけ、クラス名を取得する
         if (List[ImeOffClassArray] != null && List[ImeOffClassArray].Length > 0)
         {
-            var classBuilder = new StringBuilder(256);
-            focusClassName = gti.hwndFocus != IntPtr.Zero && GetClassName(gti.hwndFocus, classBuilder, classBuilder.Capacity) > 0
-                ? classBuilder.ToString()
+            var classBuffer = new char[256];
+            int length = gti.hwndFocus != IntPtr.Zero
+                ? GetClassName(gti.hwndFocus, classBuffer, classBuffer.Length)
+                : 0;
+
+            focusClassName = length > 0
+                ? new string(classBuffer, 0, length)
                 : "";
         }
         else
@@ -2822,10 +2830,13 @@ class ResidentTest : Form
                         string windowChange = TrackForegroundWindow(foregroundWindowHandle, foregroundprocessName);
                         // ウィンドウのタイトルを取得
                         const int nChars = 256;
-                        StringBuilder titleBuilder = new StringBuilder(nChars);
-                        if (GetWindowText(foregroundWindowHandle, titleBuilder, titleBuilder.Capacity) > 0)
+                        char[] titleBuffer = new char[nChars];
+                        int length = GetWindowText(foregroundWindowHandle, titleBuffer, titleBuffer.Length);
+
+                        if (length > 0)
                         {
-                            foregroundWindowTitle = titleBuilder.ToString();
+                            foregroundWindowTitle = new string(titleBuffer, 0, length);
+
                             if (CheckRemoveUpdateTagRegex(RemoveUpdateTagArray))
                             {
                                 RemoveUpdateTagRegex();

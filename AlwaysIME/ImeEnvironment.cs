@@ -156,7 +156,7 @@ static class ImeEnvironment
         try
         {
             var info = new RTL_OSVERSIONINFOW();
-            info.dwOSVersionInfoSize = (uint)Marshal.SizeOf(typeof(RTL_OSVERSIONINFOW));
+            info.dwOSVersionInfoSize = (uint)Marshal.SizeOf<RTL_OSVERSIONINFOW>();
             return RtlGetVersion(ref info) == 0 ? (int)info.dwBuildNumber : 0;
         }
         catch
