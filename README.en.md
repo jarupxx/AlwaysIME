@@ -65,18 +65,24 @@ The .NET 10 Desktop Runtime will also be installed automatically.
 
 `AlwaysIME.dll.config.default` is a template configuration file required for startup. Do not delete or edit it.
 
-## Settings and Documentation
+## Settings and Detailed Documentation
 
-In the settings window, you can configure which applications or window titles trigger IME switching, the inactivity timeout, automatic startup, and other options.
+The settings window lets you configure which applications and window titles trigger IME switching, the IME state after periods of inactivity, automatic startup, and other options.
 
-For more details, see the [Japanese documentation](AlwaysIME/Resources/AlwaysIME_説明書.md).
+For more details, see the following documentation (currently available in Japanese only):
+
+- [User Guide](Documents/Manual_ja.md): Installation, settings window, and feature descriptions.
+- [Configuration Reference](Documents/Configuration_ja.md): Configuration keys, values, default settings, and valid ranges.
+- [Known Issues and Workarounds](Documents/KnownIssues_ja.md): Application-specific issues and configuration-based workarounds.
+- [Technical Specification](Documents/Specification_ja.md): Detailed software architecture and behavior specifications.
 
 ## System Requirements and Limitations
 
-- Windows 10 / 11
-- Modern UI applications such as WinUI and UWP are not supported.
-- **MS-IME Input Settings** are supported only with the new Microsoft IME in Windows 11 (Compatibility Mode disabled). ATOK and Google Japanese Input are not supported.
-- To control applications running with administrator privileges, AlwaysIME must also be run with administrator privileges.
+- Windows 10 / 11.
+- IME on/off control is supported with Microsoft IME, ATOK, and Google Japanese Input.
+- With Microsoft IME, you can assign the **Conversion** key to IME ON and the **Non-Conversion** key to IME OFF.
+- IME control may not work in some modern UI applications, such as Microsoft Store.
+- To control applications running with administrator privileges, run AlwaysIME with administrator privileges as well.
 
 ## Runtime
 
