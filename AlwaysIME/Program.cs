@@ -630,7 +630,7 @@ class ResidentTest : Form
     // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
     // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
     private const int ReapplyGraceMs = 500;
-    // グローバルモードの猶予時間。短時間の利用者の操作を戻さないように短くする。
+    // IME共有モードの猶予時間。短時間の利用者の操作を戻さないように短くする。
     // アプリがIMEを戻すより短いと、その状態を共有状態に取り込むので、実機（Firefoxの保存ダイアログなど）で調整する
     private const int SharedImeGraceMs = 300;
     private static IntPtr reapplyWindow;
@@ -1466,7 +1466,7 @@ class ResidentTest : Form
         menuItemModeOn.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_ON));
         ToolStripMenuItem menuItemModeOff = new ToolStripMenuItem("IMEオフ");
         menuItemModeOff.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_OFF));
-        ToolStripMenuItem menuItemModeGlobal = new ToolStripMenuItem("グローバル");
+        ToolStripMenuItem menuItemModeGlobal = new ToolStripMenuItem("IME共有");
         menuItemModeGlobal.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_GLOBAL));
 
         ToolStripSeparator separator2 = new ToolStripSeparator();
@@ -2938,7 +2938,7 @@ class ResidentTest : Form
             && imeEnabled != reapplyWantOn;
         if (overwritten)
         {
-            // グローバルモードで、戻された状態を引き継がないようにする。強制オフの欄は共有状態を変えない
+            // IME共有モードで、戻された状態を引き継がないようにする。強制オフの欄は共有状態を変えない
             if (!CheckforegroundprocessName(ImeOffArray) && !MatchesImeOffRule())
             {
                 previousimeEnabled = reapplyWantOn;
@@ -2946,7 +2946,7 @@ class ResidentTest : Form
             Debug.WriteLine("切替直後にIMEの状態が変わったため、設定し直します");
         }
         bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten
-            // グローバルモードでは、タイトルが同じでも別のウィンドウなら共有状態を適用する
+            // IME共有モードでは、タイトルが同じでも別のウィンドウなら共有状態を適用する
             || (ImeModeGlobal == IMEMODE_GLOBAL && (foregroundWindowHandle != reapplyWindow
                 // 秀丸エディタのタブのように、ウィンドウもタイトルも同じで入力欄だけが変わる場合
                 || (gti.hwndFocus != IntPtr.Zero && gti.hwndFocus != appliedFocus)));

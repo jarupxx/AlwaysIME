@@ -244,7 +244,7 @@ public class ConfigForm : Form
     // 拡張設定の各キーの説明（セルにマウスを合わせたときのポップアップ表示）
     private static readonly Dictionary<string, string> ConfigDescriptions = new Dictionary<string, string>
     {
-        { "AlwaysIMEMode", "IMEの制御モードです。\n1: IMEオン（常にオンにする）\n2: IMEオフ\n3: グローバル（直前のIME状態を維持する）" },
+        { "AlwaysIMEMode", "IMEの制御モードです。\n1: IMEオン（常にオンにする）\n2: IMEオフ\n3: IME共有（直前のIME状態を維持する）" },
         { "Theme", "ウィンドウとトレイメニューの配色です。\nsystem: Windowsのアプリのテーマ（ライト/ダーク）に合わせる\nlight: ライト\ndark: ダーク\n※ トレイメニューへの反映は再起動後です。" },
         { "PassList", "IMEを一切操作しないアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: AlwaysIME,notepad" },
         { "ImeOffList", "アプリの切り替えやウィンドウタイトルの変化時に、IMEをオフにするアプリです。\n実行ファイル名（拡張子なし）をカンマ区切りで指定します。\n例: cmd,powershell" },
