@@ -630,7 +630,11 @@ class ResidentTest : Form
     // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
     // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
     private const int ReapplyGraceMs = 500;
+    // グローバルモードの猶予時間。短時間の利用者の操作を戻さないように短くする。
+    // アプリがIMEを戻すより短いと、その状態を共有状態に取り込むので、実機（Firefoxの保存ダイアログなど）で調整する
+    private const int SharedImeGraceMs = 300;
     private static IntPtr reapplyWindow;
+    private static IntPtr appliedFocus;   // 最後に設定を反映した入力欄（フォーカス先）
     private static long reapplyUntil;
     private static bool reapplyWantOn;
 
@@ -2601,6 +2605,10 @@ class ResidentTest : Form
                     {
                         SetImeOffList();
                     }
+                    else if (ImeModeGlobal == IMEMODE_GLOBAL)
+                    {
+                        SetImeGlobal();   // 別のウィンドウへの切り替えと同じく、共有状態を復元する
+                    }
                     else
                     {
                         SetImePreset();
@@ -2930,10 +2938,16 @@ class ResidentTest : Form
             && imeEnabled != reapplyWantOn;
         if (overwritten)
         {
-            previousimeEnabled = reapplyWantOn;   // グローバルモードで、戻された状態を引き継がないようにする
+            // グローバルモードで、戻された状態を引き継がないようにする。強制オフの欄は共有状態を変えない
+            if (!CheckforegroundprocessName(ImeOffArray) && !MatchesImeOffRule())
+            {
+                previousimeEnabled = reapplyWantOn;
+            }
             Debug.WriteLine("切替直後にIMEの状態が変わったため、設定し直します");
         }
-        bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten;
+        bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten
+            // グローバルモードでは、タイトルが同じでも別のウィンドウなら共有状態を適用する
+            || (ImeModeGlobal == IMEMODE_GLOBAL && (foregroundWindowHandle != reapplyWindow));
         if (applying)
         {
             lastImeSetOk = false;
@@ -2994,10 +3008,12 @@ class ResidentTest : Form
             {
                 previousFocusClassMatched = focusClassMatchedNow;
                 reapplyWantOn = imeEnabled;
+                appliedFocus = gti.hwndFocus;
                 if (!overwritten)   // 設定し直しでは期間を延ばさない
                 {
                     reapplyWindow = foregroundWindowHandle;
-                    reapplyUntil = Environment.TickCount64 + ReapplyGraceMs;
+                    reapplyUntil = Environment.TickCount64
+                        + (ImeModeGlobal == IMEMODE_GLOBAL ? SharedImeGraceMs : ReapplyGraceMs);
                 }
             }
         }
