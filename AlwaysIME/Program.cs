@@ -2947,7 +2947,9 @@ class ResidentTest : Form
         }
         bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten
             // グローバルモードでは、タイトルが同じでも別のウィンドウなら共有状態を適用する
-            || (ImeModeGlobal == IMEMODE_GLOBAL && (foregroundWindowHandle != reapplyWindow));
+            || (ImeModeGlobal == IMEMODE_GLOBAL && (foregroundWindowHandle != reapplyWindow
+                // 秀丸エディタのタブのように、ウィンドウもタイトルも同じで入力欄だけが変わる場合
+                || (gti.hwndFocus != IntPtr.Zero && gti.hwndFocus != appliedFocus)));
         if (applying)
         {
             lastImeSetOk = false;
