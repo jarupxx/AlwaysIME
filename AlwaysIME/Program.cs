@@ -629,10 +629,10 @@ class ResidentTest : Form
     private static bool imeContextLost;
     // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
     // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
-    private const int ReapplyGraceMs = 500;
+    private static int ReapplyGraceMs = 500;        // 設定 ReapplyGraceMs
     // IME共有モードの猶予時間。短時間の利用者の操作を戻さないように短くする。
     // アプリがIMEを戻すより短いと、その状態を共有状態に取り込むので、実機（Firefoxの保存ダイアログなど）で調整する
-    private const int SharedImeGraceMs = 300;
+    private static int SharedImeGraceMs = 300;      // 設定 SharedImeGraceMs
     private static IntPtr reapplyWindow;
     private static IntPtr appliedFocus;   // 最後に設定を反映した入力欄（フォーカス先）
     private static long reapplyUntil;
@@ -1038,6 +1038,8 @@ class ResidentTest : Form
         List[FirstOffFixArray] = SplitList(GetSetting("FirstOffFixList"));
         List[RemoveUpdateTagArray] = SplitList(GetSetting("UpdateTag"));
         imeInterval = ParseInt(GetSetting("intervalTime"));
+        ReapplyGraceMs = ParseInt(GetSetting("ReapplyGraceMs"));
+        SharedImeGraceMs = ParseInt(GetSetting("SharedImeGraceMs"));
         SuspendFewInterval = ParseInt(GetSetting("SuspendFewTime"));
         SuspendInterval = ParseInt(GetSetting("SuspendTime"));
         KanaKeyMode = ParseInt(GetSetting("KanaKeySuspend"));

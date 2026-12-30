@@ -4,6 +4,8 @@
     <add key="AlwaysIMEMode" value="1" />
     <add key="Theme" value="system" />
     <add key="intervalTime" value="200" />
+    <add key="ReapplyGraceMs" value="500" />
+    <add key="SharedImeGraceMs" value="300" />
     <add key="AppExitEnd" value="1" />
     <add key="PassList" value="AlwaysIME,ShellExperienceHost" />
     <add key="ImeOffList" value="cmd,powershell,pwsh,WindowsTerminal" />

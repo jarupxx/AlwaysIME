@@ -40,6 +40,8 @@ static class ConfigSchema
         ("AlwaysIMEMode", OneOf(false, "1", "2", "3", "on", "off")),   // on/off は旧バージョンとの互換
         ("Theme", OneOf(false, "system", "light", "dark")),             // 配色。system: Windowsのアプリのテーマに合わせる / light: ライト / dark: ダーク
         ("intervalTime", Int(30, 6000)),                                // ミリ秒
+        ("ReapplyGraceMs", Int(50, 2000)),                              // ミリ秒。切替直後の再設定の期間（IMEオン/オフのモード）
+        ("SharedImeGraceMs", Int(50, 2000)),                            // ミリ秒。同じく、IME共有モードの期間
         ("AppExitEnd", OneOf(false, "0", "1")),
         ("PassList", Text()),
         ("ImeOffList", Text()),
