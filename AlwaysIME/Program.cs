@@ -635,6 +635,9 @@ class ResidentTest : Form
     private static int SharedImeGraceMs = 300;      // 設定 SharedImeGraceMs
     private static IntPtr reapplyWindow;
     private static IntPtr appliedFocus;   // 最後に設定を反映した入力欄（フォーカス先）
+    // IMEオン/オフのモードで、設定を反映したことがある入力欄。戻ったときは利用者の切り替えを残す
+    private static readonly HashSet<IntPtr> visitedFocus = new HashSet<IntPtr>();
+    private static int visitedMode;   // visitedFocus を記録したときのモード
     private static long reapplyUntil;
     private static bool reapplyWantOn;
 
@@ -2947,11 +2950,19 @@ class ResidentTest : Form
             }
             Debug.WriteLine("切替直後にIMEの状態が変わったため、設定し直します");
         }
+        if (visitedMode != ImeModeGlobal)
+        {
+            visitedFocus.Clear();
+            visitedMode = ImeModeGlobal;
+        }
+        // ウィンドウもタイトルも同じで入力欄だけが変わる場合に使う。
+        // IME共有モードは入力欄が変わるたび、IMEオン/オフのモードは初めての入力欄だけを対象にする
+        bool focusChanged = gti.hwndFocus != IntPtr.Zero
+            && (ImeModeGlobal == IMEMODE_GLOBAL ? gti.hwndFocus != appliedFocus : !visitedFocus.Contains(gti.hwndFocus));
         bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten
+            || focusChanged
             // IME共有モードでは、タイトルが同じでも別のウィンドウなら共有状態を適用する
-            || (ImeModeGlobal == IMEMODE_GLOBAL && (foregroundWindowHandle != reapplyWindow
-                // 秀丸エディタのタブのように、ウィンドウもタイトルも同じで入力欄だけが変わる場合
-                || (gti.hwndFocus != IntPtr.Zero && gti.hwndFocus != appliedFocus)));
+            || (ImeModeGlobal == IMEMODE_GLOBAL && foregroundWindowHandle != reapplyWindow);
         if (applying)
         {
             lastImeSetOk = false;
@@ -3013,6 +3024,11 @@ class ResidentTest : Form
                 previousFocusClassMatched = focusClassMatchedNow;
                 reapplyWantOn = imeEnabled;
                 appliedFocus = gti.hwndFocus;
+                visitedFocus.RemoveWhere(h => !IsWindow(h));   // 閉じられた入力欄を除く
+                if (gti.hwndFocus != IntPtr.Zero)
+                {
+                    visitedFocus.Add(gti.hwndFocus);
+                }
                 if (!overwritten)   // 設定し直しでは期間を延ばさない
                 {
                     reapplyWindow = foregroundWindowHandle;
