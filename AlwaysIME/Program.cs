@@ -629,8 +629,15 @@ class ResidentTest : Form
     private static bool imeContextLost;
     // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
     // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
-    private const int ReapplyGraceMs = 500;
+    private static int ReapplyGraceMs = 500;        // 設定 ReapplyGraceMs
+    // IME共有モードの猶予時間。短時間の利用者の操作を戻さないように短くする。
+    // アプリがIMEを戻すより短いと、その状態を共有状態に取り込むので、実機（Firefoxの保存ダイアログなど）で調整する
+    private static int SharedImeGraceMs = 300;      // 設定 SharedImeGraceMs
     private static IntPtr reapplyWindow;
+    private static IntPtr appliedFocus;   // 最後に設定を反映した入力欄（フォーカス先）
+    // IMEオン/オフのモードで、設定を反映したことがある入力欄。戻ったときは利用者の切り替えを残す
+    private static readonly HashSet<IntPtr> visitedFocus = new HashSet<IntPtr>();
+    private static int visitedMode;   // visitedFocus を記録したときのモード
     private static long reapplyUntil;
     private static bool reapplyWantOn;
 
@@ -1034,6 +1041,8 @@ class ResidentTest : Form
         List[FirstOffFixArray] = SplitList(GetSetting("FirstOffFixList"));
         List[RemoveUpdateTagArray] = SplitList(GetSetting("UpdateTag"));
         imeInterval = ParseInt(GetSetting("intervalTime"));
+        ReapplyGraceMs = ParseInt(GetSetting("ReapplyGraceMs"));
+        SharedImeGraceMs = ParseInt(GetSetting("SharedImeGraceMs"));
         SuspendFewInterval = ParseInt(GetSetting("SuspendFewTime"));
         SuspendInterval = ParseInt(GetSetting("SuspendTime"));
         KanaKeyMode = ParseInt(GetSetting("KanaKeySuspend"));
@@ -1462,7 +1471,7 @@ class ResidentTest : Form
         menuItemModeOn.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_ON));
         ToolStripMenuItem menuItemModeOff = new ToolStripMenuItem("IMEオフ");
         menuItemModeOff.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_OFF));
-        ToolStripMenuItem menuItemModeGlobal = new ToolStripMenuItem("グローバル");
+        ToolStripMenuItem menuItemModeGlobal = new ToolStripMenuItem("IME共有");
         menuItemModeGlobal.Click += new EventHandler((sender, e) => ChangeAlwaysIMEModeAndSave(IMEMODE_GLOBAL));
 
         ToolStripSeparator separator2 = new ToolStripSeparator();
@@ -2601,6 +2610,10 @@ class ResidentTest : Form
                     {
                         SetImeOffList();
                     }
+                    else if (ImeModeGlobal == IMEMODE_GLOBAL)
+                    {
+                        SetImeGlobal();   // 別のウィンドウへの切り替えと同じく、共有状態を復元する
+                    }
                     else
                     {
                         SetImePreset();
@@ -2930,10 +2943,26 @@ class ResidentTest : Form
             && imeEnabled != reapplyWantOn;
         if (overwritten)
         {
-            previousimeEnabled = reapplyWantOn;   // グローバルモードで、戻された状態を引き継がないようにする
+            // IME共有モードで、戻された状態を引き継がないようにする。強制オフの欄は共有状態を変えない
+            if (!CheckforegroundprocessName(ImeOffArray) && !MatchesImeOffRule())
+            {
+                previousimeEnabled = reapplyWantOn;
+            }
             Debug.WriteLine("切替直後にIMEの状態が変わったため、設定し直します");
         }
-        bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten;
+        if (visitedMode != ImeModeGlobal)
+        {
+            visitedFocus.Clear();
+            visitedMode = ImeModeGlobal;
+        }
+        // ウィンドウもタイトルも同じで入力欄だけが変わる場合に使う。
+        // IME共有モードは入力欄が変わるたび、IMEオン/オフのモードは初めての入力欄だけを対象にする
+        bool focusChanged = gti.hwndFocus != IntPtr.Zero
+            && (ImeModeGlobal == IMEMODE_GLOBAL ? gti.hwndFocus != appliedFocus : !visitedFocus.Contains(gti.hwndFocus));
+        bool applying = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched || overwritten
+            || focusChanged
+            // IME共有モードでは、タイトルが同じでも別のウィンドウなら共有状態を適用する
+            || (ImeModeGlobal == IMEMODE_GLOBAL && foregroundWindowHandle != reapplyWindow);
         if (applying)
         {
             lastImeSetOk = false;
@@ -2994,10 +3023,17 @@ class ResidentTest : Form
             {
                 previousFocusClassMatched = focusClassMatchedNow;
                 reapplyWantOn = imeEnabled;
+                appliedFocus = gti.hwndFocus;
+                visitedFocus.RemoveWhere(h => !IsWindow(h));   // 閉じられた入力欄を除く
+                if (gti.hwndFocus != IntPtr.Zero)
+                {
+                    visitedFocus.Add(gti.hwndFocus);
+                }
                 if (!overwritten)   // 設定し直しでは期間を延ばさない
                 {
                     reapplyWindow = foregroundWindowHandle;
-                    reapplyUntil = Environment.TickCount64 + ReapplyGraceMs;
+                    reapplyUntil = Environment.TickCount64
+                        + (ImeModeGlobal == IMEMODE_GLOBAL ? SharedImeGraceMs : ReapplyGraceMs);
                 }
             }
         }
