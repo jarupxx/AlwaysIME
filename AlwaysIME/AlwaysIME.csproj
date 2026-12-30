@@ -41,13 +41,16 @@
     <None Update="Resources\Green.ico">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\AlwaysIME_仕様書.md">
+    <None Update="Resources\Specification_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\AlwaysIME_設定キー一覧.md">
+    <None Update="Resources\Configuration_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\AlwaysIME_説明書.md">
+    <None Update="Resources\Manual_ja.md">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Resources\KnownIssues_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="AlwaysIME.dll.config.default" CopyToOutputDirectory="PreserveNewest" />
