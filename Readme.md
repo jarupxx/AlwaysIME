@@ -62,15 +62,21 @@ winget のリポジトリへの登録後に使えます。.NET 10 デスクト�
 
 ## 設定・詳細説明
 
-設定画面で、IME を切り替えるアプリやタイトル、未入力タイムアウト、自動起動などを設定できます。
+設定画面で、IME を切り替えるアプリやタイトル、無操作時のIME設定、自動起動などを設定できます。
 
-詳しくは [`Resources/AlwaysIME_説明書.md`](AlwaysIME/Resources/AlwaysIME_説明書.md) をご覧ください。
+詳しくは、以下のドキュメントをご覧ください。
+
+- [説明書](Documents/Manual_ja.md)：インストール方法、設定画面の使い方、各機能の説明
+- [設定キー一覧](Documents/Configuration_ja.md)：設定項目の値、既定値、入力範囲などのリファレンス
+- [既知の問題と回避策](Documents/KnownIssues_ja.md)：アプリごとの症状と設定による回避策
+- [仕様書](Documents/Specification_ja.md)：ソフトウェアの構成や動作仕様の詳細
 
 ## 動作環境と制限
 
 - Windows 10 / 11
-- WinUI / UWP などのモダン UI アプリには対応していません。
-- 「MS-IME入力設定」は、Windows 11 の新しい Microsoft IME（互換モードをオフ）専用です。ATOK と Google 日本語入力には対応していません。
+- Microsoft IME、ATOK、Google 日本語入力で、IME のオン・オフ制御ができます。
+- Microsoft IME では、「変換」キーを IME-ON、「無変換」キーを IME-OFF に割り当てる機能があります。
+- 一部のモダン UI アプリ（Microsoft Store など）では、IME を制御できない場合があります。
 - 管理者権限で動くアプリを操作するには、AlwaysIME も管理者権限で起動してください。
 
 ## ランタイム
