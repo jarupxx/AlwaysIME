@@ -2,7 +2,7 @@
 
 [日本語](#日本語) | [English](#english)
 
-最終更新 / Last updated: 2026-12-31 (AlwaysIME 0.8.2)
+最終更新 / Last updated: 2026-12-31 (AlwaysIME 0.8.3)
 
 ---
 
