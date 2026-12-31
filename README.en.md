@@ -71,10 +71,10 @@ The settings window lets you configure which applications and window titles trig
 
 For more details, see the following documentation (currently available in Japanese only):
 
-- [User Guide](Documents/Manual_ja.md): Installation, settings window, and feature descriptions.
-- [Configuration Reference](Documents/Configuration_ja.md): Configuration keys, values, default settings, and valid ranges.
-- [Known Issues and Workarounds](Documents/KnownIssues_ja.md): Application-specific issues and configuration-based workarounds.
-- [Technical Specification](Documents/Specification_ja.md): Detailed software architecture and behavior specifications.
+- [User Guide](AlwaysIME/Documents/Manual_ja.md): Installation, settings window, and feature descriptions.
+- [Configuration Reference](AlwaysIME/Documents/Configuration_ja.md): Configuration keys, values, default settings, and valid ranges.
+- [Known Issues and Workarounds](AlwaysIME/Documents/KnownIssues_ja.md): Application-specific issues and configuration-based workarounds.
+- [Technical Specification](AlwaysIME/Documents/Specification_ja.md): Detailed software architecture and behavior specifications.
 
 ## System Requirements and Limitations
 

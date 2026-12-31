@@ -66,10 +66,10 @@ winget のリポジトリへの登録後に使えます。.NET 10 デスクト�
 
 詳しくは、以下のドキュメントをご覧ください。
 
-- [説明書](Documents/Manual_ja.md)：インストール方法、設定画面の使い方、各機能の説明
-- [設定キー一覧](Documents/Configuration_ja.md)：設定項目の値、既定値、入力範囲などのリファレンス
-- [既知の問題と回避策](Documents/KnownIssues_ja.md)：アプリごとの症状と設定による回避策
-- [仕様書](Documents/Specification_ja.md)：ソフトウェアの構成や動作仕様の詳細
+- [説明書](AlwaysIME/Documents/Manual_ja.md)：インストール方法、設定画面の使い方、各機能の説明
+- [設定キー一覧](AlwaysIME/Documents/Configuration_ja.md)：設定項目の値、既定値、入力範囲などのリファレンス
+- [既知の問題と回避策](AlwaysIME/Documents/KnownIssues_ja.md)：アプリごとの症状と設定による回避策
+- [仕様書](AlwaysIME/Documents/Specification_ja.md)：ソフトウェアの構成や動作仕様の詳細
 
 ## 動作環境と制限
 
