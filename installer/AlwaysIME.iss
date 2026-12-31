@@ -64,6 +64,7 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,AlwaysIME.portable
 [InstallDelete]
 ; 以前のバージョンで同梱していて、いまは無いファイルを残さない
 Type: filesandordirs; Name: "{app}\Resources"
+Type: filesandordirs; Name: "{app}\Documents"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"

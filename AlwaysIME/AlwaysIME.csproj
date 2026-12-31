@@ -16,7 +16,6 @@
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
     <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <ApplicationDefaultFont>Meiryo, 9pt</ApplicationDefaultFont>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -41,22 +40,34 @@
     <None Update="Resources\Green.ico">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\Specification_ja.md">
+    <None Update="Documents\Specification_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\Configuration_ja.md">
+    <None Update="Documents\Configuration_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\Manual_ja.md">
+    <None Update="Documents\Manual_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\KnownIssues_ja.md">
+    <None Update="Documents\KnownIssues_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="AlwaysIME.dll.config.default" CopyToOutputDirectory="PreserveNewest" />
     <None Update="AlwaysIME.portable" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\LICENSE"
         Link="LICENSE.txt"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\PRIVACY.md"
+        Link="Documents\PRIVACY.md"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\README.en.md"
+        Link="README.en.md"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\README.md"
+        Link="README.md"
         CopyToOutputDirectory="PreserveNewest"
         CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
