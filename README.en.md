@@ -115,7 +115,3 @@ Your configuration files will be preserved.
 AlwaysIME is licensed under the MIT License. See the included `LICENSE.txt` file for details.
 
 [Get the latest version from GitHub Releases](https://github.com/jarupxx/AlwaysIME/releases)
-
-## [Code signing policy](https://github.com/jarupxx/AlwaysIME/blob/main/CODE_SIGNING_POLICY.md)
-
-If accepted into the SignPath Foundation program, this project will use free code signing provided by SignPath.io, with a certificate provided by SignPath Foundation.
