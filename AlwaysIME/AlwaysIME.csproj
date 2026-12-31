@@ -58,6 +58,18 @@
         Link="LICENSE.txt"
         CopyToOutputDirectory="PreserveNewest"
         CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\PRIVACY.md"
+        Link="Resources\PRIVACY.md"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\README.en.md"
+        Link="README.en.md"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\README.md"
+        Link="README.md"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
