@@ -40,16 +40,16 @@
     <None Update="Resources\Green.ico">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\Specification_ja.md">
+    <None Update="Documents\Specification_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\Configuration_ja.md">
+    <None Update="Documents\Configuration_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\Manual_ja.md">
+    <None Update="Documents\Manual_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Resources\KnownIssues_ja.md">
+    <None Update="Documents\KnownIssues_ja.md">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="AlwaysIME.dll.config.default" CopyToOutputDirectory="PreserveNewest" />
@@ -59,7 +59,7 @@
         CopyToOutputDirectory="PreserveNewest"
         CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\PRIVACY.md"
-        Link="Resources\PRIVACY.md"
+        Link="Documents\PRIVACY.md"
         CopyToOutputDirectory="PreserveNewest"
         CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\README.en.md"
