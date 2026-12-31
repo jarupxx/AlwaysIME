@@ -101,7 +101,3 @@ winget では、自動でインストールされます。インストーラー�
 ライセンスは MIT License です（同梱の `LICENSE.txt` を参照）。
 
 [最新版を GitHub Releases から入手](https://github.com/jarupxx/AlwaysIME/releases)
-
-## [Code signing policy](https://github.com/jarupxx/AlwaysIME/blob/main/CODE_SIGNING_POLICY.md)
-
-SignPath Foundationに承認された場合、SignPath.ioを通じて無料のコード署名サービスを利用します。署名証明書はSignPath Foundationから提供されます。
