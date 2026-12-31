@@ -84,6 +84,13 @@ For more details, see the following documentation (currently available in Japane
 - IME control may not work in some modern UI applications, such as Microsoft Store.
 - To control applications running with administrator privileges, run AlwaysIME with administrator privileges as well.
 
+## Network Communication and Privacy
+
+AlwaysIME does not communicate with external services, collect data, perform analytics, display advertisements, or check for automatic updates.
+Information required for its operation is processed locally and is never transmitted externally.
+
+For details, please see the [Privacy Policy](PRIVACY.md#english).
+
 ## Runtime
 
 The .NET Desktop Runtime 10.0 (x64) is required.
