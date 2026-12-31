@@ -2,8 +2,6 @@
 
 AlwaysIMEは、Windowsのタスクトレイに常駐して、IMEの状態を制御するアプリです。アプリごとにIMEをオフにする、一定時間入力がなければ元の状態に戻す、MS-IMEのスペースと句読点を切り替える、などができます。
 
-下書き ｜ 2026-12-24 ｜ 【要確認】は、公開前に確認や記入が必要な箇所です。
-
 ## 動作環境
 
 - Windows 10 と Windows 11
@@ -45,7 +43,7 @@ AlwaysIME-0.8.3-x64-setup.exe /VERYSILENT /NORESTART
 winget install jarupxx.AlwaysIME
 ```
 
-.NET 10 デスクトップ ランタイムも、あわせてインストールされます。【要確認】wingetのリポジトリへの登録後に使えます。
+.NET 10 デスクトップ ランタイムも、あわせてインストールされます。
 
 ### zip
 
