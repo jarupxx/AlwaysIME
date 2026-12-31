@@ -303,7 +303,7 @@ public class ConfigForm : Form
         int SP = (int)(8 * uiScale);
 
         this.Text = AppLog.IsElevatedProcess ? "AlwaysIME 設定（管理者）" : "AlwaysIME 設定";
-        this.Font = new Font("Meiryo UI", 9);
+        this.Font = UiFont.Create(9);
         this.FormBorderStyle = FormBorderStyle.FixedDialog;
         this.MaximizeBox = false;
         this.MinimizeBox = false;

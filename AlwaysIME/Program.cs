@@ -53,6 +53,8 @@ class MainWindow
             GlobalExceptionHandler.Install();
             AppLog.LogStartup();
             ApplicationConfiguration.Initialize();
+            // 既定フォント（Meiryoが無い環境では代替フォントを使う。csprojのApplicationDefaultFontは使わない）
+            Application.SetDefaultFont(UiFont.Create(9));
             // 設定ファイルの場所を決定する（ConfigurationManagerを最初に使う前に行う必要がある）
             if (!ConfigStore.Initialize())
             {
@@ -928,7 +930,7 @@ class ResidentTest : Form
             float UIScale;
             using (Graphics graphics = Graphics.FromHwnd(IntPtr.Zero))
                 UIScale = graphics.DpiX / 96;
-            this.Font = new Font("Meiryo", (int)(9 * Math.Pow(UIScale, 1.0 / 3.0)), FontStyle.Regular);
+            this.Font = UiFont.Create((int)(9 * Math.Pow(UIScale, 1.0 / 3.0)));
             this.Text = "AlwaysIME";
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -1640,7 +1642,7 @@ class ResidentTest : Form
             float UIScale;
             using (Graphics graphics = Graphics.FromHwnd(IntPtr.Zero))
                 UIScale = graphics.DpiX / 96;
-            this.Font = new Font("Meiryo", (int)(9 * Math.Pow(UIScale, 1.0 / 3.0)), FontStyle.Regular);
+            this.Font = UiFont.Create((int)(9 * Math.Pow(UIScale, 1.0 / 3.0)));
             this.Text = RegistrationLabel;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
