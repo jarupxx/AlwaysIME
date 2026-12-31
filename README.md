@@ -101,3 +101,5 @@ winget では、自動でインストールされます。インストーラー�
 ライセンスは MIT License です（同梱の `LICENSE.txt` を参照）。
 
 [最新版を GitHub Releases から入手](https://github.com/jarupxx/AlwaysIME/releases)
+
+## [Code signing policy](https://github.com/jarupxx/AlwaysIME/blob/main/CODE_SIGNING_POLICY.md)
