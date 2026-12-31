@@ -2,9 +2,9 @@
 
 ## SignPath Foundation
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Subject to acceptance into the SignPath Foundation program, this project intends to use the free code signing service provided by [SignPath.io](https://about.signpath.io), with a certificate provided by [SignPath Foundation](https://signpath.org).
 
-This project uses SignPath Foundation's code signing service for eligible Windows release artifacts, subject to acceptance into the program.
+The service will be used to sign eligible Windows release artifacts of AlwaysIME.
 
 ## What will be signed
 
