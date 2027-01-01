@@ -2740,7 +2740,7 @@ class ResidentTest : Form
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error writing registry value: {ex.Message}");
+            Debug.WriteLine($"Error writing registry value: {ex.Message}");
         }
         return false;
     }
@@ -3084,14 +3084,14 @@ class ResidentTest : Form
                     break;
                 default:
                     /* Copilot KeyboardでIMEを手動でオフにすると飛んでくる */
-                    Console.WriteLine($"不明な status code:{imeConvMode}");
+                    Debug.WriteLine($"不明な status code:{imeConvMode}");
                     break;
             }
 
             if (hiraganaMode != 0)
             {
                 IntPtr result = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)hiraganaMode);
-                Console.WriteLine("SendMessage result: " + result.ToInt64());
+                Debug.WriteLine("SendMessage result: " + result.ToInt64());
             }
         }/* else 無変換(半角英数) */
         if (changeIme)
