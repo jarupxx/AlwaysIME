@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write       # 証明の署名に使うトークン
+  attestations: write   # 証明の保存
 
 jobs:
   release:
@@ -58,6 +60,14 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: ./installer/build.ps1 -Iscc "${{ steps.inno.outputs.iscc }}" -PublishDir publish-selfcontained -Tag $env:TAG -SelfContained
+
+      # 配布するファイルに、どのワークフローでビルドしたかの証明を付ける
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            AlwaysIME-${{ github.ref_name }}-win-x64.zip
+            installer/Output/AlwaysIME-*-setup.exe
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
