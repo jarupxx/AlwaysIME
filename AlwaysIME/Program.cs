@@ -3042,27 +3042,34 @@ class ResidentTest : Form
         ApplyFirstOffFix(applying);
         if (imeEnabled)
         {
+            int hiraganaMode = 0;
+
             switch (imeConvMode)
             {
                 case CMode_Hiragana:
                 case CModeMS_Hiragana:
-                    /* Nothing to do */
+                    // すでにひらがななので変更不要
                     break;
-                case CMode_HankakuKana: /* through */
-                case CMode_ZenkakuEisu: /* through */
-                case CMode_ZenkakuKana: /* through */
-                case CModeMS_HankakuKana: /* through */
-                case CModeMS_ZenkakuEisu: /* through */
+                case CMode_HankakuKana:
+                case CMode_ZenkakuEisu:
+                case CMode_ZenkakuKana:
+                    hiraganaMode = CMode_Hiragana;
+                    break;
+                case CModeMS_HankakuKana:
+                case CModeMS_ZenkakuEisu:
                 case CModeMS_ZenkakuKana:
-                    IntPtr result = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)CMode_Hiragana); // ひらがなモードに設定
-                    int error = Marshal.GetLastWin32Error();
-                    Console.WriteLine("SendMessage result: " + result.ToInt64());
-                    Console.WriteLine("Last Win32 Error: " + error);
+                    hiraganaMode = CModeMS_Hiragana;
                     break;
                 default:
-                    Debug.WriteLine($"不明な status code:{imeConvMode}");
-                    /* 環境によっては上のcaseをやめてここに飛ばしたほうがよいかも */
+                    /* Copilot KeyboardでIMEを手動でオフにすると飛んでくる */
+                    Console.WriteLine($"不明な status code:{imeConvMode}");
                     break;
+            }
+
+            if (hiraganaMode != 0)
+            {
+                IntPtr result = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)hiraganaMode);
+                Console.WriteLine("SendMessage result: " + result.ToInt64());
             }
         }/* else 無変換(半角英数) */
         if (changeIme)
