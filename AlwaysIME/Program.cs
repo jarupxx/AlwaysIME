@@ -629,6 +629,7 @@ class ResidentTest : Form
     // 切替の通知は早く届くので、アプリがIMEの設定を終える前の一時的な状態へ反映してしまうことがある（ClassiNy など）。
     // 入力欄をクリックするとIMEのコンテキストが作り直され、閉じた状態に戻る。そのときに反映し直すために使う
     private static bool imeContextLost;
+    private static IntPtr offConfirmedFocus;   // IMEが「無効」ではなくオフだと確認済みの入力欄
     // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
     // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
     private static int ReapplyGraceMs = 500;        // 設定 ReapplyGraceMs
@@ -2638,6 +2639,7 @@ class ResidentTest : Form
             imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
             if (imeEnabled)
             {
+                EnsureNativeMode();
                 Debug.WriteLine("IMEを有効にしました");
                 changeIme = true;
                 imeContextLost = false;
@@ -2685,12 +2687,29 @@ class ResidentTest : Form
         }
         lastImeSetOk = !imeEnabled;
     }
+    // 開いていても変換モードが0なら、ひらがなにする（Copilot Keyboardの手動オフはこの状態になる）
+    private void EnsureNativeMode()
+    {
+        ImeSendFailed = false;
+        int mode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
+        if (!ImeSendFailed && mode == IME_CMODE_DISABLED)
+        {
+            SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)CModeMS_Hiragana);
+            mode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
+        }
+        if (!ImeSendFailed)
+        {
+            imeConvMode = mode;
+            Debug.WriteLine($"オン反映後の status code:{mode}");
+        }
+    }
     private void SetImePreset()
     {
         SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, (IntPtr)1);
         imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
         if (imeEnabled)
         {
+            EnsureNativeMode();
             Debug.WriteLine("IMEを有効にしました");
             changeIme = true;
             imeContextLost = false;
@@ -2814,14 +2833,27 @@ class ResidentTest : Form
         }
 
         Debug.WriteLine($"{imeEnabled} status code:{imeConvMode}");
-        if (!imeEnabled & imeConvMode == IME_CMODE_DISABLED)
+        // Copilot Keyboardはオフのときも「無効」と同じ値を返すことがあるので、開けるかどうかで見分ける
+        if (!imeEnabled && imeConvMode == IME_CMODE_DISABLED)
         {
-            AppLog.Info("IMEが無効です");
-            windowCheckPending = true;   // 入力欄をクリックするとIMEが有効になるアプリがある。そのときに反映する
-            imeContextLost = true;       // 有効に戻ったときは、タイトルが同じでも反映し直す
-            changeIme = false;
-            SetIcon(ICON_GREEN);
-            return;
+            if (gti.hwndFocus == IntPtr.Zero || gti.hwndFocus != offConfirmedFocus)
+            {
+                if (!TrySetImeOpen(imwd, true, out _))
+                {
+                    AppLog.Info("IMEが無効です");
+                    windowCheckPending = true;   // 入力欄をクリックするとIMEが有効になるアプリがある。そのときに反映する
+                    imeContextLost = true;       // 有効に戻ったときは、タイトルが同じでも反映し直す
+                    changeIme = false;
+                    SetIcon(ICON_GREEN);
+                    return;
+                }
+                TrySetImeOpen(imwd, false, out _);   // 元に戻し、以降は通常の判定に任せる
+                offConfirmedFocus = gti.hwndFocus;
+            }
+        }
+        else
+        {
+            offConfirmedFocus = IntPtr.Zero;
         }
 
         // キーボードやマウス未入力ならIMEの状態を復元する
@@ -2942,7 +2974,7 @@ class ResidentTest : Form
         }
         bool overwritten = foregroundWindowHandle == reapplyWindow
             && Environment.TickCount64 < reapplyUntil
-            && imeEnabled != reapplyWantOn;
+            && (imeEnabled && imeConvMode != IME_CMODE_DISABLED) != reapplyWantOn;
         if (overwritten)
         {
             // IME共有モードで、戻された状態を引き継がないようにする。強制オフの欄は共有状態を変えない
@@ -3075,7 +3107,7 @@ class ResidentTest : Form
         if (changeIme)
         {
             previousWindowTitle = foregroundWindowTitle;
-            previousimeEnabled = imeEnabled;
+            previousimeEnabled = imeEnabled && imeConvMode != IME_CMODE_DISABLED;
         }
         windowCheckPending = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched;   // 設定に失敗した場合は、やり直す
         SetIcon(ICON_GREEN);
