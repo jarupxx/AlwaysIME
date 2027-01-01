@@ -3,7 +3,6 @@ using System.Configuration;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 /*
@@ -524,26 +523,16 @@ class ResidentTest : Form
     const int IME_CMODE_FULLSHAPE = 8;
     const int IME_CMODE_ROMAN = 16;
 
-    const int CMode_HankakuKana = IME_CMODE_ROMAN | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    const int CMode_ZenkakuEisu = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE;
-    const int CMode_Hiragana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
-    const int CMode_ZenkakuKana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    // 実験してみた結果
-    // 00 :× IMEが無効です                0000 0000
-    // 19 :カ 半角カナ                     0001 0011
-    // 24 :Ａ 全角英数                     0001 1000
-    // 25 :あ ひらがな（漢字変換モード）   0001 1001
-    // 27 :   全角カナ                     0001 1011
-    const int CModeMS_HankakuKana = IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    const int CModeMS_ZenkakuEisu = IME_CMODE_FULLSHAPE;
-    const int CModeMS_Hiragana = IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
-    const int CModeMS_ZenkakuKana = IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    // MS-IMEはIME_CMODE_ROMANが立たなくなった (2024/4)
-    // 00 :× IMEが無効です                0000 0000
-    // 03 :カ 半角カナ                     0000 0011
-    // 08 :Ａ 全角英数                     0000 1000
-    // 09 :あ ひらがな（漢字変換モード）   0000 1001
-    // 11 :   全角カナ                     0000 1011
+    // 実験してみた結果はSpecification_ja.mdを参照
+    const int CModeMS_HankakuKana = IME_CMODE_ROMAN | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
+    const int CModeMS_ZenkakuEisu = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE;
+    const int CModeMS_Hiragana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
+    const int CModeMS_ZenkakuKana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
+
+    const int CMode_HankakuKana = IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
+    const int CMode_ZenkakuEisu = IME_CMODE_FULLSHAPE;
+    const int CMode_Hiragana = IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
+    const int CMode_ZenkakuKana = IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
 
     static readonly int[][] val = new int[3][];
     const int ConfigPunctuation = 0;
@@ -629,6 +618,7 @@ class ResidentTest : Form
     // 切替の通知は早く届くので、アプリがIMEの設定を終える前の一時的な状態へ反映してしまうことがある（ClassiNy など）。
     // 入力欄をクリックするとIMEのコンテキストが作り直され、閉じた状態に戻る。そのときに反映し直すために使う
     private static bool imeContextLost;
+    private static IntPtr offConfirmedFocus;   // IMEが「無効」ではなくオフだと確認済みの入力欄
     // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
     // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
     private static int ReapplyGraceMs = 500;        // 設定 ReapplyGraceMs
@@ -2638,6 +2628,7 @@ class ResidentTest : Form
             imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
             if (imeEnabled)
             {
+                EnsureNativeMode();
                 Debug.WriteLine("IMEを有効にしました");
                 changeIme = true;
                 imeContextLost = false;
@@ -2685,12 +2676,29 @@ class ResidentTest : Form
         }
         lastImeSetOk = !imeEnabled;
     }
+    // 開いていても変換モードが0なら、ひらがなにする（Copilot Keyboardの手動オフはこの状態になる）
+    private void EnsureNativeMode()
+    {
+        ImeSendFailed = false;
+        int mode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
+        if (!ImeSendFailed && mode == IME_CMODE_DISABLED)
+        {
+            SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)CMode_Hiragana);
+            mode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
+        }
+        if (!ImeSendFailed)
+        {
+            imeConvMode = mode;
+            Debug.WriteLine($"オン反映後の status code:{mode}");
+        }
+    }
     private void SetImePreset()
     {
         SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETOPENSTATUS, (IntPtr)1);
         imeEnabled = (SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETOPENSTATUS, IntPtr.Zero) != 0);
         if (imeEnabled)
         {
+            EnsureNativeMode();
             Debug.WriteLine("IMEを有効にしました");
             changeIme = true;
             imeContextLost = false;
@@ -2732,7 +2740,7 @@ class ResidentTest : Form
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error writing registry value: {ex.Message}");
+            Debug.WriteLine($"Error writing registry value: {ex.Message}");
         }
         return false;
     }
@@ -2814,14 +2822,27 @@ class ResidentTest : Form
         }
 
         Debug.WriteLine($"{imeEnabled} status code:{imeConvMode}");
-        if (!imeEnabled & imeConvMode == IME_CMODE_DISABLED)
+        // Copilot Keyboardはオフのときも「無効」と同じ値を返すことがあるので、開けるかどうかで見分ける
+        if (!imeEnabled && imeConvMode == IME_CMODE_DISABLED)
         {
-            AppLog.Info("IMEが無効です");
-            windowCheckPending = true;   // 入力欄をクリックするとIMEが有効になるアプリがある。そのときに反映する
-            imeContextLost = true;       // 有効に戻ったときは、タイトルが同じでも反映し直す
-            changeIme = false;
-            SetIcon(ICON_GREEN);
-            return;
+            if (gti.hwndFocus == IntPtr.Zero || gti.hwndFocus != offConfirmedFocus)
+            {
+                if (!TrySetImeOpen(imwd, true, out _))
+                {
+                    AppLog.Info("IMEが無効です");
+                    windowCheckPending = true;   // 入力欄をクリックするとIMEが有効になるアプリがある。そのときに反映する
+                    imeContextLost = true;       // 有効に戻ったときは、タイトルが同じでも反映し直す
+                    changeIme = false;
+                    SetIcon(ICON_GREEN);
+                    return;
+                }
+                TrySetImeOpen(imwd, false, out _);   // 元に戻し、以降は通常の判定に任せる
+                offConfirmedFocus = gti.hwndFocus;
+            }
+        }
+        else
+        {
+            offConfirmedFocus = IntPtr.Zero;
         }
 
         // キーボードやマウス未入力ならIMEの状態を復元する
@@ -2942,7 +2963,7 @@ class ResidentTest : Form
         }
         bool overwritten = foregroundWindowHandle == reapplyWindow
             && Environment.TickCount64 < reapplyUntil
-            && imeEnabled != reapplyWantOn;
+            && (imeEnabled && imeConvMode != IME_CMODE_DISABLED) != reapplyWantOn;
         if (overwritten)
         {
             // IME共有モードで、戻された状態を引き継がないようにする。強制オフの欄は共有状態を変えない
@@ -3042,33 +3063,41 @@ class ResidentTest : Form
         ApplyFirstOffFix(applying);
         if (imeEnabled)
         {
+            int hiraganaMode = 0;
+
             switch (imeConvMode)
             {
                 case CMode_Hiragana:
                 case CModeMS_Hiragana:
-                    /* Nothing to do */
+                    // すでにひらがななので変更不要
                     break;
-                case CMode_HankakuKana: /* through */
-                case CMode_ZenkakuEisu: /* through */
-                case CMode_ZenkakuKana: /* through */
-                case CModeMS_HankakuKana: /* through */
-                case CModeMS_ZenkakuEisu: /* through */
+                case CMode_HankakuKana:
+                case CMode_ZenkakuEisu:
+                case CMode_ZenkakuKana:
+                    hiraganaMode = CMode_Hiragana;
+                    break;
+                case CModeMS_HankakuKana:
+                case CModeMS_ZenkakuEisu:
                 case CModeMS_ZenkakuKana:
-                    IntPtr result = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)CMode_Hiragana); // ひらがなモードに設定
-                    int error = Marshal.GetLastWin32Error();
-                    Console.WriteLine("SendMessage result: " + result.ToInt64());
-                    Console.WriteLine("Last Win32 Error: " + error);
+                    // MS-IME（互換モード）
+                    hiraganaMode = CModeMS_Hiragana;
                     break;
                 default:
+                    /* Copilot KeyboardでIMEを手動でオフにすると飛んでくる */
                     Debug.WriteLine($"不明な status code:{imeConvMode}");
-                    /* 環境によっては上のcaseをやめてここに飛ばしたほうがよいかも */
                     break;
+            }
+
+            if (hiraganaMode != 0)
+            {
+                IntPtr result = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)hiraganaMode);
+                Debug.WriteLine("SendMessage result: " + result.ToInt64());
             }
         }/* else 無変換(半角英数) */
         if (changeIme)
         {
             previousWindowTitle = foregroundWindowTitle;
-            previousimeEnabled = imeEnabled;
+            previousimeEnabled = imeEnabled && imeConvMode != IME_CMODE_DISABLED;
         }
         windowCheckPending = foregroundWindowTitle != previousWindowTitle || imeContextLost || focusClassMatchedNow != previousFocusClassMatched;   // 設定に失敗した場合は、やり直す
         SetIcon(ICON_GREEN);

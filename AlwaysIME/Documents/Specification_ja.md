@@ -26,7 +26,8 @@ AlwaysIMEは、Windowsのタスクトレイに常駐し、IMEの状態を監視�
 - 実行には、.NET 10 デスクトップ ランタイム（x64）が必要です。
 - 「MS-IME入力設定」のうち、スペースと句読点の切替は、Windows 11の新しいMS-IME専用です。互換モード（旧IME）では動作しません。
 - 「MS-IME入力設定」のうち、キー割り当て（「変換キー」/「無変換キー」）は、新しいMS-IMEと、互換モード（旧IME）のMS-IMEで動作します。
-- ATOKやGoogle日本語入力では、どちらも動作せず、対応の予定もありません。非対応のIMEを選んでいるときは、パネルの下部に警告を表示します（設定は無効になりません）。
+- 非対応のIMEを選んでいるときは、パネルの下部に警告を表示します（設定は無効になりません）。
+- ATOK、Google日本語入力、Copilot Keyboardを使用している場合は、各日本語入力システム側で設定してください。本アプリでは設定できません。
 - 管理者権限は不要です（自動起動の登録も、現在のユーザーのみが対象です）。
 
 ## 2. 配布物と保存場所
@@ -525,3 +526,32 @@ x64のみです。ARM64のWindows 11では、x64のエミュレーションで�
 4. マニフェストの `PackageVersion`、`InstallerUrl`、`InstallerSha256`、`ReleaseNotesUrl` を更新します。`wingetcreate update jarupxx.AlwaysIME --version <バージョン> --urls <URL>` で、ハッシュも含めて更新できます。
 5. `winget validate <マニフェストのフォルダー>` で書式を確認し、`winget install --manifest <マニフェストのフォルダー>` で、インストールを試します（ローカルのマニフェストを使うには、`winget settings --enable LocalManifestFiles` が必要な場合があります）。
 6. `microsoft/winget-pkgs` にプルリクエストを送ります。
+
+## 12. IMEのステータス
+    // 調査結果
+    // MS-IME 互換モード
+    // 初回起動時 :False status code:25
+    // ひらがな   :True status code:25
+    // 手動でオフ :False status code:25
+    // 00 :× IMEが無効です                0000 0000
+    // 19 :カ 半角カナ                     0001 0011
+    // 24 :Ａ 全角英数                     0001 1000
+    // 25 :あ ひらがな（漢字変換モード）   0001 1001
+    // 27 :   全角カナ
+    // MS-IME（Windows 11）はIME_CMODE_ROMANが立たなくなった (2024/4)
+    // 初回起動時 :False status code:25
+    // ひらがな   :True status code:9
+    // 手動でオフ :False status code:9
+    // 00 :× IMEが無効です                0000 0000
+    // 03 :カ 半角カナ                     0000 0011
+    // 08 :Ａ 全角英数                     0000 1000
+    // 09 :あ ひらがな（漢字変換モード）   0000 1001
+    // 11 :   全角カナ                     0000 1011
+    // Google日本語入力
+    // 初回起動時 :False status code:9
+    // ひらがな   :True status code:9
+    // 手動でオフ :False status code:9
+    // Copilot keyboard
+    // 初回起動時 :False status code:0
+    // ひらがな   :True status code:9
+    // 手動でオフ :True status code:0

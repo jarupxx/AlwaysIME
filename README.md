@@ -74,7 +74,7 @@ winget のリポジトリへの登録後に使えます。.NET 10 デスクト�
 ## 動作環境と制限
 
 - Windows 10 / 11
-- Microsoft IME、ATOK、Google 日本語入力で、IME のオン・オフ制御ができます。
+- Microsoft IME、ATOK、Google 日本語入力、Copilot Keyboardで、IME のオン・オフ制御ができます。
 - Microsoft IME では、「変換」キーを IME-ON、「無変換」キーを IME-OFF に割り当てる機能があります。
 - 一部のモダン UI アプリ（Microsoft Store など）では、IME を制御できない場合があります。
 - 管理者権限で動くアプリを操作するには、AlwaysIME も管理者権限で起動してください。
