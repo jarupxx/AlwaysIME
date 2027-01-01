@@ -49,7 +49,7 @@
 
 スペース・句読点の切替（MsImeSwitch、Punctuation、SpaceWidth）は、Windows 11の新しいMS-IME専用です。互換モードのMS-IMEや、他のIMEでは動作しません。MsImeSwitch が 1 のときに有効です。
 
-キー割り当て（KeyAssignment）は、MsImeSwitch とは関係なく、新しいMS-IMEと、互換モード（旧IME）のMS-IMEで動作します。ATOKやGoogle日本語入力では動作しません。
+キー割り当て（KeyAssignment）は、MsImeSwitch とは関係なく、新しいMS-IMEと、互換モード（旧IME）のMS-IMEで動作します。ATOKやGoogle日本語入力、Copilot Keyboardでは動作しません。
 
 非対応のIMEを選んでいるときは、設定画面の下部に警告を表示します（設定は無効になりません）。
 

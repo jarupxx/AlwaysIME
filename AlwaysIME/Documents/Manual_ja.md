@@ -11,7 +11,7 @@ AlwaysIMEは、Windowsのタスクトレイに常駐して、IMEの状態を制�
 - WinUI / UWPなどのモダンUIフレームワークのアプリには対応していません。
 - 「MS-IME入力設定」のスペース幅と句読点の切替は、Windows 11の新しいMicrosoft IME（互換モードをオフ）専用です。
 - 「変換キー」 / 「無変換キー」の割り当ては、新しいMicrosoft IMEと、互換モード（旧IME）のMicrosoft IMEで使えます。
-- ATOKとGoogle日本語入力では、どちらも動作せず、対応の予定もありません。
+- ATOK、Google日本語入力、Copilot Keyboardを使用している場合は、各日本語入力システム側で設定してください。本アプリでは設定できません。
 
 ## はじめかた
 
@@ -163,7 +163,7 @@ UpNote
 
 設定画面の「MS-IME入力設定」で、「「変換キー」→IME-ON / 「無変換キー」→IME-OFFに割り当てる」にチェックを入れると、「変換キー」でIMEオン、「無変換キー」でIMEオフになります。
 
-- 新しいMicrosoft IMEと、互換モード（旧IME）のMicrosoft IMEで使えます。ATOKとGoogle日本語入力では使えません。
+- 新しいMicrosoft IMEと、互換モード（旧IME）のMicrosoft IMEで使えます。ATOKとGoogle日本語入力、Copilot Keyboardでは使えません。
 - 設定は、AlwaysIMEを終了すると、変更前に戻ります。拡張設定の「KeyAssignment」を空欄にすると、AlwaysIMEは、キー割り当てを管理しません（それまでの変更は、元に戻します）。
 - 旧IMEでは、IMEのキー設定そのものを書き換えます。AlwaysIMEの実行中に、IMEの設定画面でキー設定を変更した場合は、その変更を残すため、終了時に戻しません。
 - 旧IMEで、すでに「変換」「無変換」の設定が特殊な形（1つの項目に複数のキーを並べた形式など）になっているときは、何も変更しません。ログを有効にしていると、理由が記録されます。

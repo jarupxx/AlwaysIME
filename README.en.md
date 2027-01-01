@@ -79,7 +79,7 @@ For more details, see the following documentation (currently available in Japane
 ## System Requirements and Limitations
 
 - Windows 10 / 11.
-- IME on/off control is supported with Microsoft IME, ATOK, and Google Japanese Input.
+- IME on/off control is supported with Microsoft IME, ATOK, Google Japanese Input and Copilot Keyboard.
 - With Microsoft IME, you can assign the **Conversion** key to IME ON and the **Non-Conversion** key to IME OFF.
 - IME control may not work in some modern UI applications, such as Microsoft Store.
 - To control applications running with administrator privileges, run AlwaysIME with administrator privileges as well.
