@@ -524,15 +524,15 @@ class ResidentTest : Form
     const int IME_CMODE_ROMAN = 16;
 
     // 実験してみた結果はSpecification_ja.mdを参照
-    const int CMode_HankakuKana = IME_CMODE_ROMAN | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    const int CMode_ZenkakuEisu = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE;
-    const int CMode_Hiragana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
-    const int CMode_ZenkakuKana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
+    const int CModeMS_HankakuKana = IME_CMODE_ROMAN | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
+    const int CModeMS_ZenkakuEisu = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE;
+    const int CModeMS_Hiragana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
+    const int CModeMS_ZenkakuKana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
 
-    const int CModeMS_HankakuKana = IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    const int CModeMS_ZenkakuEisu = IME_CMODE_FULLSHAPE;
-    const int CModeMS_Hiragana = IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
-    const int CModeMS_ZenkakuKana = IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
+    const int CMode_HankakuKana = IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
+    const int CMode_ZenkakuEisu = IME_CMODE_FULLSHAPE;
+    const int CMode_Hiragana = IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
+    const int CMode_ZenkakuKana = IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
 
     static readonly int[][] val = new int[3][];
     const int ConfigPunctuation = 0;
@@ -2683,7 +2683,7 @@ class ResidentTest : Form
         int mode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
         if (!ImeSendFailed && mode == IME_CMODE_DISABLED)
         {
-            SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)CModeMS_Hiragana);
+            SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)CMode_Hiragana);
             mode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
         }
         if (!ImeSendFailed)
@@ -3079,6 +3079,7 @@ class ResidentTest : Form
                 case CModeMS_HankakuKana:
                 case CModeMS_ZenkakuEisu:
                 case CModeMS_ZenkakuKana:
+                    // MS-IME（互換モード）
                     hiraganaMode = CModeMS_Hiragana;
                     break;
                 default:
