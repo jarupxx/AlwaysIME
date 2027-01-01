@@ -618,7 +618,6 @@ class ResidentTest : Form
     // 切替の通知は早く届くので、アプリがIMEの設定を終える前の一時的な状態へ反映してしまうことがある（ClassiNy など）。
     // 入力欄をクリックするとIMEのコンテキストが作り直され、閉じた状態に戻る。そのときに反映し直すために使う
     private static bool imeContextLost;
-    private static IntPtr offConfirmedFocus;   // IMEが「無効」ではなくオフだと確認済みの入力欄
     // 切替の直後は、アプリ側の初期化でIMEの状態が戻されることがある（「名前を付けて保存」ダイアログなど）。
     // 反映してからこの時間内は、状態が目標と違っていれば設定し直す。これより後の変更は、利用者の操作とみなす
     private static int ReapplyGraceMs = 500;        // 設定 ReapplyGraceMs
@@ -2822,12 +2821,19 @@ class ResidentTest : Form
         }
 
         Debug.WriteLine($"{imeEnabled} status code:{imeConvMode}");
-        // Copilot Keyboardはオフのときも「無効」と同じ値を返すことがあるので、開けるかどうかで見分ける
+        // Copilot Keyboardはオフのときも「無効」と同じ値を返すことがあるので、
+        // 変換モード9を設定して読み返し、0のままなら無効と判断する（IMEは開かない）
         if (!imeEnabled && imeConvMode == IME_CMODE_DISABLED)
         {
-            if (gti.hwndFocus == IntPtr.Zero || gti.hwndFocus != offConfirmedFocus)
+            ImeSendFailed = false;
+            SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_SETCONVERSIONMODE, (IntPtr)CMode_Hiragana);
+            int mode = SendMessage(imwd, WM_IME_CONTROL, (IntPtr)IMC_GETCONVERSIONMODE, IntPtr.Zero);
+            Debug.WriteLine($"無効判定の status code:{mode}");
+
+            // 送信に失敗したときの0は「無効」とみなさない
+            if (!ImeSendFailed)
             {
-                if (!TrySetImeOpen(imwd, true, out _))
+                if (mode == IME_CMODE_DISABLED)
                 {
                     AppLog.Info("IMEが無効です");
                     windowCheckPending = true;   // 入力欄をクリックするとIMEが有効になるアプリがある。そのときに反映する
@@ -2836,13 +2842,8 @@ class ResidentTest : Form
                     SetIcon(ICON_GREEN);
                     return;
                 }
-                TrySetImeOpen(imwd, false, out _);   // 元に戻し、以降は通常の判定に任せる
-                offConfirmedFocus = gti.hwndFocus;
+                imeConvMode = mode;
             }
-        }
-        else
-        {
-            offConfirmedFocus = IntPtr.Zero;
         }
 
         // キーボードやマウス未入力ならIMEの状態を復元する
