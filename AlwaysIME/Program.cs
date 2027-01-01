@@ -32,6 +32,12 @@ class MainWindow
         // インストーラーなどから呼ばれる管理用コマンド（常駐は開始しない）
         //   --exit              起動中のAlwaysIMEを、「常駐の終了」と同じ手順で終了させる
         //   --remove-autostart  自動起動の登録（スタートアップ、タスクスケジューラ）を解除する
+        // 昇格した本体から非昇格で起動されるヘルパー
+        if (args.Length == 2 && args[0] == NonElevatedLauncher.HelperArgument)
+        {
+            Environment.ExitCode = NonElevatedLauncher.RunHelper(args[1]);
+            return;
+        }
         if (HasArgument(args, "--exit"))
         {
             Environment.ExitCode = RunExitCommand();
@@ -882,17 +888,9 @@ class ResidentTest : Form
 
         try
         {
-            Process editorProcess = Process.Start(new ProcessStartInfo
+            // 昇格中は非昇格で開き、エディタが閉じられるまで待つ
+            if (NonElevatedLauncher.OpenAndWait(configFilePath) == NonElevatedLauncher.Closed)
             {
-                FileName = configFilePath,
-                UseShellExecute = true
-            });
-
-            if (editorProcess != null)
-            {
-                // エディタが閉じられるまで待機
-                editorProcess.WaitForExit();
-
                 // 変更後の内容を反映して最初からやり直す
                 ConfigurationManager.RefreshSection("appSettings");
                 InitializeAppConfig();
@@ -1789,18 +1787,9 @@ class ResidentTest : Form
         string configFilePath = ConfigStore.FilePath;
         try
         {
-            // app.configを既定のアプリケーションで開く
-            Process editorProcess = Process.Start(new ProcessStartInfo
+            // app.configを既定のアプリケーションで開き、終了を待機する（昇格中は非昇格で開く）
+            if (NonElevatedLauncher.OpenAndWait(configFilePath) == NonElevatedLauncher.Closed)
             {
-                FileName = configFilePath,
-                UseShellExecute = true
-            });
-
-            if (editorProcess != null)
-            {
-                // プロセスの終了を待機する
-                editorProcess.WaitForExit();
-
                 // appSettingsセクションを再読み込み
                 ConfigurationManager.RefreshSection("appSettings");
                 RestoreMsImeSwitchValues();
