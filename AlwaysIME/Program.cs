@@ -3,7 +3,6 @@ using System.Configuration;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 /*
@@ -524,26 +523,16 @@ class ResidentTest : Form
     const int IME_CMODE_FULLSHAPE = 8;
     const int IME_CMODE_ROMAN = 16;
 
+    // 実験してみた結果はSpecification_ja.mdを参照
     const int CMode_HankakuKana = IME_CMODE_ROMAN | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
     const int CMode_ZenkakuEisu = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE;
     const int CMode_Hiragana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
     const int CMode_ZenkakuKana = IME_CMODE_ROMAN | IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    // 実験してみた結果
-    // 00 :× IMEが無効です                0000 0000
-    // 19 :カ 半角カナ                     0001 0011
-    // 24 :Ａ 全角英数                     0001 1000
-    // 25 :あ ひらがな（漢字変換モード）   0001 1001
-    // 27 :   全角カナ                     0001 1011
+
     const int CModeMS_HankakuKana = IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
     const int CModeMS_ZenkakuEisu = IME_CMODE_FULLSHAPE;
     const int CModeMS_Hiragana = IME_CMODE_FULLSHAPE | IME_CMODE_NATIVE;
     const int CModeMS_ZenkakuKana = IME_CMODE_FULLSHAPE | IME_CMODE_KATAKANA | IME_CMODE_NATIVE;
-    // MS-IMEはIME_CMODE_ROMANが立たなくなった (2024/4)
-    // 00 :× IMEが無効です                0000 0000
-    // 03 :カ 半角カナ                     0000 0011
-    // 08 :Ａ 全角英数                     0000 1000
-    // 09 :あ ひらがな（漢字変換モード）   0000 1001
-    // 11 :   全角カナ                     0000 1011
 
     static readonly int[][] val = new int[3][];
     const int ConfigPunctuation = 0;
