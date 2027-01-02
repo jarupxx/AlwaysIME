@@ -53,8 +53,6 @@ Development of this version has essentially ended. No further feature additions 
 winget install jarupxx.AlwaysIME
 ```
 
-This command is available after the package has been published to the winget repository.
-
 The .NET 10 Desktop Runtime will also be installed automatically.
 
 ### ZIP Package
