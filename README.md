@@ -50,7 +50,7 @@ AlwaysIME は、Windows のタスクトレイに常駐し、アプリに合わ�
 winget install jarupxx.AlwaysIME
 ```
 
-winget のリポジトリへの登録後に使えます。.NET 10 デスクトップ ランタイムも、あわせてインストールされます。
+.NET 10 デスクトップ ランタイムも、あわせてインストールされます。
 
 ### ZIP
 
